@@ -70,8 +70,16 @@ struct EventoAjuste {
     bool eraPendiente;
     int huecosAntes;    // huecos libres que habia al aplicar el ajuste
 };
-
 vector<EventoAjuste> registro;
+
+struct estadoCiclo{
+    int ciclo;
+    int admitidos;
+    int pendientes;
+    int huecos;
+};
+vector<estadoCiclo> historial;
+
 int cicloActual = 0;
 
 int algoritmo = 1;      // 1 = primer ajuste, 2 = mejor ajuste
@@ -351,6 +359,73 @@ void ingresarProcesos(int idNuevo) {
     }
 }
 
+// REVISAR LOS 2 CICLOS SIGUIENTES A UN CICLO CON 3 O MAS HUECOS
+void verificarSiguientes(int ciclo) {
+
+    int sinAdmitirLlena = 0;
+
+    cout << "  Verificacion de los 2 ciclos siguientes:\n";
+
+    for (int k = 1; k <= 2; k++) {
+
+        int c = ciclo + k;
+
+        cout << "    Ciclo " << c << ": ";
+
+        // Los ciclos se numeran desde 1 sin saltos
+        if (c > (int)historial.size()) {
+            cout << "la simulacion termino antes de este ciclo\n";
+            continue;
+        }
+
+        const estadoCiclo& h = historial[c - 1];
+
+        if (h.admitidos > 0) {
+            cout << "se admitieron " << h.admitidos
+                 << " procesos\n";
+        } else if (h.pendientes > 0) {
+            cout << "no se admitio ningun proceso, memoria llena ("
+                 << h.pendientes << " pendientes, "
+                 << h.huecos << " huecos)\n";
+            sinAdmitirLlena++;
+        } else {
+            cout << "no se admitio ningun proceso, pero no habia "
+                 << "pendientes\n";
+        }
+    }
+
+    if (sinAdmitirLlena == 2) {
+        cout << "  => Se cumplio: 2 ciclos sin admitir procesos "
+             << "por memoria llena\n";
+    } else {
+        cout << "  => No se cumplio: " << sinAdmitirLlena
+             << " de 2 ciclos sin admitir por memoria llena\n";
+    }
+}
+
+// CUANTOS DE LOS 2 CICLOS SIGUIENTES NO ADMITIERON PROCESOS POR MEMORIA LLENA
+int contarSinAdmitir(int ciclo) {
+
+    int n = 0;
+
+    for (int k = 1; k <= 2; k++) {
+
+        int c = ciclo + k;
+
+        if (c > (int)historial.size()) {
+            continue;
+        }
+
+        const estadoCiclo& h = historial[c - 1];
+
+        if (h.admitidos == 0 && h.pendientes > 0) {
+            n++;
+        }
+    }
+
+    return n;
+}
+
 // MOSTRAR EL REGISTRO DEL AJUSTE (AL FINALIZAR)
 void mostrarRegistro() {
 
@@ -358,48 +433,71 @@ void mostrarRegistro() {
          << ((algoritmo == 1) ? "PRIMER AJUSTE" : "MEJOR AJUSTE")
          << "\n";
 
-    cout << "(solo ciclos con 3 o mas huecos al aplicar el ajuste)\n";
+    cout << "(ciclos con 3 o mas huecos al aplicar el ajuste y\n"
+         << " 2 ciclos siguientes sin admitir procesos por memoria llena)\n";
 
-    int ultimo = -1;
     bool hubo = false;
+    size_t i = 0;
 
-    for (const auto& e : registro) {
+    while (i < registro.size()) {
 
-        // SOLO SE MUESTRAN LOS CASOS CON 3 O MAS HUECOS
-        if (e.huecosAntes < 3 ) {
-            continue;
+        int cicloEvento = registro[i].ciclo;
+
+        // Agrupar todos los eventos de este ciclo
+        size_t j = i;
+        bool tresHuecos = false;
+
+        while (j < registro.size() &&
+               registro[j].ciclo == cicloEvento) {
+            if (registro[j].huecosAntes >= 3) {
+                tresHuecos = true;
+            }
+            j++;
         }
 
-        hubo = true;
+        if (tresHuecos && contarSinAdmitir(cicloEvento) == 2) {
 
-        if (e.ciclo != ultimo) {
-            cout << "\nCiclo " << e.ciclo << "\n";
-            ultimo = e.ciclo;
+            hubo = true;
+            cout << "\nCiclo " << cicloEvento << "\n";
+
+            for (size_t k = i; k < j; k++) {
+
+                const auto& e = registro[k];
+
+                if (e.huecosAntes < 3) {
+                    continue;
+                }
+
+                cout << "  Proceso ";
+                mostrarProceso(e.proceso);
+                cout << " entro en el hueco " << e.hueco;
+
+                if (e.sobran > 0) {
+                    cout << ", sobraron " << e.sobran << " KB";
+                } else {
+                    cout << ", ajuste exacto";
+                }
+
+                cout << " | habia " << e.huecosAntes << " huecos";
+
+                if (e.eraPendiente) {
+                    cout << " (estaba pendiente)";
+                }
+
+                cout << "\n";
+            }
+
+            verificarSiguientes(cicloEvento);
         }
 
-        cout << "  Proceso ";
-        mostrarProceso(e.proceso);
-        cout << " entro en el hueco #" << e.hueco;
-
-        if (e.sobran > 0) {
-            cout << ", sobraron " << e.sobran << " KB";
-        } else {
-            cout << ", ajuste exacto";
-        }
-
-        cout << " | habia " << e.huecosAntes << " huecos";
-
-        if (e.eraPendiente) {
-            cout << " (estaba pendiente)";
-        }
-
-        cout << "\n";
+        i = j;
     }
 
     if (!hubo) {
         cout << "Ningun ciclo cumplio la condicion\n";
     }
 }
+
 
 // PLANIFICADOR ROUND ROBIN
 void planificadorRoundRobin() {
@@ -677,6 +775,8 @@ int main() {
 
         cicloActual = ciclo;
 
+        int admitidosAntes = procesosAdmitidos;
+        
         // GENERAR PROCESO
         Proceso nuevo = generarProceso();
 
@@ -699,6 +799,13 @@ int main() {
         mostrarColas();
         cout << "\n";
 
+        historial.push_back({
+            ciclo,
+            procesosAdmitidos - admitidosAntes,
+            (int)pendientes.size(),
+            contarHuecos()
+        });
+
         ciclo++;
     }
 
@@ -716,6 +823,8 @@ int main() {
         }
 
         cicloActual = ciclo;
+        
+        int admitidosAntes = procesosAdmitidos;
 
         cout << "Ciclo " << ciclo << ":\n";
 
@@ -726,6 +835,13 @@ int main() {
         mostrarColas();
         cout << "\n";
 
+        historial.push_back({
+            ciclo,
+            procesosAdmitidos - admitidosAntes,
+            (int)pendientes.size(),
+            contarHuecos()
+        });
+        
         ciclo++;
     }
 
