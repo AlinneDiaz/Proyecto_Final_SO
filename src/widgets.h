@@ -293,3 +293,85 @@ private:
         return rects;
     }
 };
+
+class ColaWidget : public QWidget {
+public:
+    explicit ColaWidget(QWidget* padre = nullptr) : QWidget(padre) {
+        setMinimumHeight(34);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+
+    void setCola(const std::vector<Proceso>& c) {
+
+        cola_ = c;
+
+        QString tip;
+        for (const auto& p : cola_) {
+            tip += textoQt(p) + "  ";
+        }
+        setToolTip(tip.trimmed());
+
+        update();
+    }
+
+    QSize sizeHint() const override {
+        return QSize(300, 34);
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        QFont f = font();
+        f.setPointSize(10);
+        p.setFont(f);
+        QFontMetrics fm(f);
+
+        if (cola_.empty()) {
+            p.setPen(QColor("#b9b3f0"));
+            p.drawText(rect(), Qt::AlignVCenter | Qt::AlignLeft, T("vacía"));
+            return;
+        }
+
+        const double sep = 8.0;
+        const double alto = height() - 4.0;
+        double x = 0;
+
+        for (size_t i = 0; i < cola_.size(); i++) {
+
+            int restan = (int)(cola_.size() - i);
+            QString txt = textoQt(cola_[i]);
+
+            double w = fm.horizontalAdvance(txt) + 20;
+            double wMas = fm.horizontalAdvance(QString("+%1").arg(restan - 1)) + 20;
+
+            bool cabe = (restan == 1) ? (x + w <= width())
+                                      : (x + w + sep + wMas <= width());
+
+            if (!cabe) {
+                dibujarFicha(p, QRectF(x, 2, wMas + 6, alto),
+                             QString("+%1").arg(restan), false);
+                break;
+            }
+
+            dibujarFicha(p, QRectF(x, 2, w, alto), txt, i == 0);
+            x += w + sep;
+        }
+    }
+
+private:
+    std::vector<Proceso> cola_;
+
+    static void dibujarFicha(QPainter& p, const QRectF& r,
+                             const QString& txt, bool primero)
+    {
+        p.setPen(QPen(primero ? QColor("#8f7cff") : QColor("#5d52b8"), 1.5));
+        p.setBrush(QColor("#1a1647"));
+        p.drawRoundedRect(r, 6, 6);
+
+        p.setPen(QColor("#ffffff"));
+        p.drawText(r, Qt::AlignCenter, txt);
+    }
+};
