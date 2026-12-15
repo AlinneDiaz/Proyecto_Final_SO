@@ -239,6 +239,13 @@ public:
         cuerpo->addLayout(crearZonaDerecha(), 1);
         raiz->addLayout(cuerpo, 1);
 
+        // cada tick del reloj es un ciclo de la simulacion
+        reloj = new QTimer(this);
+        connect(reloj, &QTimer::timeout, this, [this]() { siguienteCiclo(); });
+
+        connect(btnSimular, &QPushButton::clicked, this, [this]() { iniciarSimulacion(); });
+        connect(btnParar,   &QPushButton::clicked, this, [this]() { detenerSimulacion(); });
+
         for (QRadioButton* rb : rbMemoria) {
             connect(rb, &QRadioButton::clicked, this, [this]() {
                 spTamMax->setMaximum(memoriaSeleccionada());
@@ -249,6 +256,11 @@ public:
     }
 
 private:
+    Simulador sim;
+    QTimer* reloj = nullptr;
+    bool corriendo = false;
+    bool siguiendo = true;
+
     QWidget* contenedorConfig = nullptr;
     QRadioButton* rbPrimer = nullptr;
     QRadioButton* rbMejor = nullptr;
@@ -617,6 +629,72 @@ private:
 
   
     
+    void iniciarSimulacion() {
+
+        spQuantum->interpretText();
+        spTamMax->interpretText();
+        spCuantoMax->interpretText();
+
+        int memTotal = memoriaSeleccionada();
+        int algoritmo = rbPrimer->isChecked() ? 1 : 2;
+
+        sim.iniciar(algoritmo, memTotal,
+                    spQuantum->value(), spTamMax->value(), spCuantoMax->value());
+
+        corriendo = true;
+        siguiendo = true;
+
+        limpiarVista();
+
+        contenedorConfig->setEnabled(false);
+        btnSimular->setEnabled(false);
+        btnParar->setEnabled(true);
+
+        fAjuste->setText(htmlFicha("Ajuste:", T(sim.nombreAjuste())));
+        fMemoria->setText(htmlFicha("Memoria:", QString("%1 KB").arg(memTotal)));
+        fQuantum->setText(htmlFicha("Quantum:", QString::number(sim.quantum)));
+        fTamMax->setText(htmlFicha(T("Tam. máx. proc.:"), QString("%1 KB").arg(sim.maxTamanoKB)));
+        fCuantoMax->setText(htmlFicha(T("Quantum máx.:"), QString::number(sim.maxCuanto)));
+        tituloMemoria->setText(QString("Memoria (%1 KB)").arg(memTotal));
+
+        ponerEstado("#6fe36a", T("En ejecución"));
+
+        siguienteCiclo();
+        reloj->start(intervaloSeleccionado());
+    }
+
+    // Parar: la simulacion se detiene en ese momento
+    void detenerSimulacion() {
+
+        if (!corriendo) {
+            return;
+        }
+
+        finalizar();
+    }
+
+    void finalizar() {
+
+        reloj->stop();
+        corriendo = false;
+
+        contenedorConfig->setEnabled(true);
+        btnSimular->setEnabled(true);
+        btnParar->setEnabled(false);
+
+        ponerEstado("#b9b3f0", T("Detenida"));
+    }
+
+    void siguienteCiclo() {
+
+        const Ciclo& c = sim.paso();
+        int numero = c.numero;
+
+        actualizarVistaActual(c);
+
+        spBuscar->setMaximum(numero);
+    }
+
     void ponerEstado(const QString& color, const QString& texto) {
         lblEstado->setText("<span style='color:" + color + ";'>&#9679;</span> " + texto);
         lblEstado->setTextFormat(Qt::RichText);
@@ -664,6 +742,49 @@ private:
         memAntes->setResaltarId(-1);
         memDespues->setNuevoId(-1);
         memDespues->setResaltarId(-1);
+    }
+
+    void actualizarVistaActual(const Ciclo& c) {
+
+        lblCiclo->setText(T("Ciclo actual:  ") + QString::number(c.numero));
+
+        fContadores->setText(
+            "<span style='color:#b9b3f0;'>Generados:</span> <b>" + QString::number(c.generados) + "</b><br>"
+            "<span style='color:#b9b3f0;'>Terminados:</span> <b>" + QString::number(c.terminados) + "</b>");
+
+        memoriaGrande->setBloques(sim.memoria);
+        memoriaGrande->setResaltarId(c.atendio && !c.termino ? c.atendidoAntes.id : -1);
+
+        int ocupada = 0;
+        for (const auto& b : sim.memoria) {
+            if (!b.libre) {
+                ocupada += b.tamano;
+            }
+        }
+        int libre = sim.memoriaTotal - ocupada;
+        double pOcupada = 100.0 * ocupada / sim.memoriaTotal;
+
+        lblOcupacion->setText(
+            T("Memoria ocupada: %1 KB (%2%)   |   Memoria libre: %3 KB (%4%)")
+                .arg(ocupada).arg(pOcupada, 0, 'f', 1)
+                .arg(libre).arg(100.0 - pOcupada, 0, 'f', 1));
+
+        colaWidget->setCola(sim.colaRR);
+
+        if (!c.atendio) {
+            lblEjecucion->setText(T("No hay procesos para ejecutar"));
+        } else {
+            QString t = "Atiende: <b>" + textoQt(c.atendidoAntes) + "</b> &nbsp;&nbsp; "
+                        "Ejecuta: <b>" + QString::number(c.ejecutado) + "</b> &rarr; "
+                        "Restante: <b>" + QString::number(c.atendidoDespues.cuanto) + "</b>";
+
+            if (c.termino) {
+                t += T(" &nbsp;&nbsp; <span style='color:#6fe36a;'>termina y libera %1 KB</span>")
+                         .arg(c.libera);
+            }
+
+            lblEjecucion->setText(t);
+        }
     }
 };
 
