@@ -14,7 +14,7 @@
 #include <functional>
 #include <vector>
 
-#include "simulador.h"
+#include "logica_simulador.h"
 
 static inline QString T(const char* s) {
     return QString::fromUtf8(s);

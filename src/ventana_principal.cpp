@@ -24,8 +24,8 @@
 #include <algorithm>
 #include <vector>
 
-#include "simulador.h"
-#include "widgets.h"
+#include "logica_simulador.h"
+#include "widgets_visualizacion.h"
 
 namespace {
 

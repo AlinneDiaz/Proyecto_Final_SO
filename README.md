@@ -52,7 +52,7 @@ También se puede abrir `CMakeLists.txt` (o `SimuladorSO.pro`, con qmake) direct
 ├── docs/
 │   └── captura.png
 └── src/
-    ├── main.cpp       # ventana principal, estilos (QSS) y punto de entrada
-    ├── simulador.h    # lógica de la simulación (sin interfaz gráfica)
-    └── widgets.h      # widgets de dibujo: memoria, memoria ampliada y cola
+    ├── ventana_principal.cpp     # ventana principal, estilos (QSS) y punto de entrada (main)
+    ├── logica_simulador.h        # lógica de la simulación (sin interfaz gráfica)
+    └── widgets_visualizacion.h   # widgets de dibujo: memoria, memoria ampliada y cola
 ```

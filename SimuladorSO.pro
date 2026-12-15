@@ -4,7 +4,7 @@ CONFIG   += c++17
 TARGET    = SimuladorSO
 TEMPLATE  = app
 
-SOURCES  += src/main.cpp
-HEADERS  += src/simulador.h src/widgets.h
+SOURCES  += src/ventana_principal.cpp
+HEADERS  += src/logica_simulador.h src/widgets_visualizacion.h
 
 msvc: QMAKE_CXXFLAGS += /utf-8
