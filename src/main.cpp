@@ -252,6 +252,22 @@ public:
             });
         }
 
+        connect(btnBuscar, &QPushButton::clicked, this, [this]() {
+            mostrarCiclo(spBuscar->value());
+            irAFilasDelCiclo(spBuscar->value());
+        });
+        connect(btnSeguir, &QPushButton::clicked, this, [this]() {
+            mostrarCiclo(sim.cicloActual());
+            tabla->scrollToTop();
+        });
+
+        connect(tabla, &QTableWidget::cellClicked, this, [this](int fila, int) {
+            QTableWidgetItem* it = tabla->item(fila, 0);
+            if (it) {
+                mostrarCiclo(it->data(Qt::UserRole).toInt());
+            }
+        });
+
         limpiarVista();
     }
 
@@ -690,9 +706,14 @@ private:
         const Ciclo& c = sim.paso();
         int numero = c.numero;
 
+        agregarAlRegistro(c);
         actualizarVistaActual(c);
 
         spBuscar->setMaximum(numero);
+
+        if (siguiendo) {
+            mostrarCiclo(numero);
+        }
     }
 
     void ponerEstado(const QString& color, const QString& texto) {
@@ -785,6 +806,232 @@ private:
 
             lblEjecucion->setText(t);
         }
+    }
+
+    std::vector<QString> lineasDelCiclo(const Ciclo& c) const {
+
+        std::vector<QString> l;
+
+        if (c.entro) {
+            QString t = "Entra " + textoQt(c.nuevo) + T(" en el hueco #%1").arg(c.hueco);
+            t += (c.sobran > 0) ? T(", sobraron %1 KB.").arg(c.sobran)
+                                : T(", ajuste exacto.");
+            l.push_back(t);
+        } else {
+            l.push_back(T("Memoria llena: el proceso en espera no cabe en ningún hueco."));
+        }
+
+        if (c.atendio) {
+
+            l.push_back("Atiende " + textoQt(c.atendidoAntes) + T(" → ")
+                        + textoQt(c.atendidoDespues) + ".");
+
+            if (c.termino) {
+                QString t = "Termina " + textoQt(c.atendidoDespues)
+                            + T(", libera %1 KB").arg(c.libera);
+                t += c.unioHuecos ? T(" (une huecos).") : ".";
+                l.push_back(t);
+            }
+
+        } else {
+            l.push_back(T("No hay procesos para ejecutar."));
+        }
+
+        return l;
+    }
+
+    void pintarFila(int fila, bool seleccionada) {
+
+        QColor fondo = seleccionada ? QColor("#b9a2f5") : QColor("#151238");
+        QColor texto = seleccionada ? QColor("#1a1445") : QColor("#e8e6ff");
+
+        for (int col = 0; col < 2; col++) {
+            QTableWidgetItem* it = tabla->item(fila, col);
+            if (it) {
+                it->setBackground(QBrush(fondo));
+                it->setForeground(QBrush(texto));
+            }
+        }
+    }
+
+    void agregarAlRegistro(const Ciclo& c) {
+
+        std::vector<QString> lineas = lineasDelCiclo(c);
+
+        for (size_t k = 0; k < lineas.size(); k++) {
+
+            int fila = (int)k;
+            tabla->insertRow(fila);
+
+            QTableWidgetItem* it0 = new QTableWidgetItem(QString::number(c.numero));
+            it0->setTextAlignment(Qt::AlignCenter);
+            it0->setData(Qt::UserRole, c.numero);
+
+            QTableWidgetItem* it1 = new QTableWidgetItem(lineas[k]);
+            it1->setData(Qt::UserRole, c.numero);
+            it1->setToolTip(lineas[k]);
+
+            tabla->setItem(fila, 0, it0);
+            tabla->setItem(fila, 1, it1);
+
+            pintarFila(fila, false);
+        }
+
+        if (siguiendo) {
+            tabla->scrollToTop();
+        }
+    }
+
+    void resaltarFilas(int ciclo) {
+
+        for (int fila = 0; fila < tabla->rowCount(); fila++) {
+            QTableWidgetItem* it = tabla->item(fila, 0);
+            if (it) {
+                pintarFila(fila, it->data(Qt::UserRole).toInt() == ciclo);
+            }
+        }
+    }
+
+    void irAFilasDelCiclo(int ciclo) {
+
+        for (int fila = 0; fila < tabla->rowCount(); fila++) {
+            QTableWidgetItem* it = tabla->item(fila, 0);
+            if (it && it->data(Qt::UserRole).toInt() == ciclo) {
+                tabla->scrollToItem(it, QAbstractItemView::PositionAtTop);
+                return;
+            }
+        }
+    }
+
+    void mostrarCiclo(int n) {
+
+        if (n < 1 || n > sim.cicloActual()) {
+            return;
+        }
+
+        const Ciclo& c = sim.historial[n - 1];
+
+        siguiendo = (n == sim.cicloActual());
+        btnSeguir->setVisible(!siguiendo);
+        resaltarFilas(n);
+
+        tituloDetalles->setText(T("Detalles del ciclo %1").arg(n));
+
+        QString info;
+
+        auto fila = [&info](const QString& etiqueta, const QString& valor) {
+            info += "<div style='margin-bottom:3px;'>&#8226; " + etiqueta
+                    + " <b>" + valor + "</b></div>";
+        };
+
+        if (c.entro) {
+
+            fila(T("Proceso que entra:"), textoQt(c.nuevo));
+            fila(T("Hueco donde entró:"), QString("#%1").arg(c.hueco));
+            fila(T("Espacio sobrante:"),
+                 c.sobran > 0 ? QString("%1 KB").arg(c.sobran) : T("0 KB (ajuste exacto)"));
+            fila(T("Huecos antes del ajuste:"), QString::number(c.huecosAntes));
+            fila(T("Huecos donde cabía:"), QString::number(c.huecosCaben));
+            fila(T("Se guarda en el registro del ajuste:"),
+                 c.registrado ? T("Sí") : T("No (pide 3 o más huecos y cabida en 3)"));
+
+        } else {
+
+            fila(T("Proceso en espera:"), QString("%1 KB").arg(c.nuevo.tamano));
+            fila(T("Resultado:"), T("no cabe en ningún hueco"));
+            fila(T("Huecos libres:"), QString::number(c.huecosAntes));
+        }
+
+        if (c.atendio) {
+
+            fila(T("Round Robin: atiende"),
+                 textoQt(c.atendidoAntes) + T(" → ") + textoQt(c.atendidoDespues));
+
+            if (c.termino) {
+                fila(T("Termina y libera:"),
+                     QString("%1 KB").arg(c.libera) + (c.unioHuecos ? T(" (une huecos)") : ""));
+            }
+
+        } else {
+            fila(T("Round Robin:"), T("no hay procesos para ejecutar"));
+        }
+
+        lblInfo->setText(info);
+
+        const std::vector<Bloque>& completa =
+            (c.zona == 1) ? c.memoriaTrasAsignar : c.memoriaDespues;
+
+        memCompleta->setBloques(completa);
+        memCompleta->setNuevoId(c.entro ? c.nuevo.id : -1);
+
+        if (c.zona == 0) {
+
+            lblCompleta->setText(T("Memoria completa (%1 KB)").arg(sim.memoriaTotal));
+            lblAntes->setText(T("Sin cambios en memoria en este ciclo"));
+            lblDespues->setText("");
+            memCompleta->setMarca(-1, -1);
+            memAntes->setBloques({});
+            memDespues->setBloques({});
+            return;
+        }
+
+        const std::vector<Bloque>& fotoAntes =
+            (c.zona == 1) ? c.memoriaAntes : c.memoriaTrasAsignar;
+        const std::vector<Bloque>& fotoDespues =
+            (c.zona == 1) ? c.memoriaTrasAsignar : c.memoriaDespues;
+
+        int pAntes = 0, pDesp = 0, pTop = 0, uTop = 0;
+
+        std::vector<Bloque> zAntes = Simulador::bloquesEnZona(
+            fotoAntes, c.zonaDesde, c.zonaHasta, &pAntes);
+        std::vector<Bloque> zDesp = Simulador::bloquesEnZona(
+            fotoDespues, c.zonaDesde, c.zonaHasta, &pDesp);
+        Simulador::bloquesEnZona(completa, c.zonaDesde, c.zonaHasta, &pTop, &uTop);
+
+        lblCompleta->setText(
+            T("Memoria completa · zona ampliada: %1–%2 KB")
+                .arg(c.zonaDesde).arg(c.zonaHasta));
+        memCompleta->setMarca(pTop, uTop);
+
+        memAntes->setBloques(zAntes);
+        memDespues->setBloques(zDesp);
+        memAntes->setHuecoSeleccionado(-1);
+        memAntes->setResaltarId(-1);
+        memDespues->setNuevoId(-1);
+        memDespues->setResaltarId(-1);
+
+        if (c.zona == 1) {
+
+            lblAntes->setText(n > 1 ? T("Zoom · ciclo anterior (sin el proceso)")
+                                    : T("Zoom · inicio (sin el proceso)"));
+            lblDespues->setText(
+                T("Zoom · ciclo %1 (con el proceso %2 colocado)").arg(n).arg(c.nuevo.id));
+
+            memAntes->setHuecoSeleccionado(c.hueco - pAntes);
+            memDespues->setNuevoId(c.nuevo.id);
+
+        } else if (c.zona == 2) {
+
+            lblAntes->setText(T("Zoom · antes de que termine el proceso %1")
+                                  .arg(c.atendidoAntes.id));
+            lblDespues->setText(T("Zoom · después: libera %1 KB%2")
+                                    .arg(c.libera)
+                                    .arg(c.unioHuecos ? T(" (une huecos)") : QString()));
+
+            memAntes->setResaltarId(c.atendidoAntes.id);
+
+        } else {
+
+            lblAntes->setText(T("Zoom · antes del turno Round Robin"));
+            lblDespues->setText(T("Zoom · después del turno (proceso %1: %2 → %3)")
+                                    .arg(c.atendidoAntes.id)
+                                    .arg(c.atendidoAntes.cuanto)
+                                    .arg(c.atendidoDespues.cuanto));
+
+            memAntes->setResaltarId(c.atendidoAntes.id);
+            memDespues->setResaltarId(c.atendidoAntes.id);
+        }
+
     }
 };
 
