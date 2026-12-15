@@ -294,6 +294,249 @@ private:
     }
 };
 
+// Memoria ampliada: cada bloque tiene un ancho minimo; si no caben en la
+// ventana, el QScrollArea que lo contiene muestra la barra lateral.
+class MemoriaDetalleWidget : public QWidget {
+public:
+    explicit MemoriaDetalleWidget(QWidget* padre = nullptr) : QWidget(padre) {
+        setMinimumHeight(240);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    }
+
+    void setBloques(const std::vector<Bloque>& b) {
+        bloques_ = b;
+
+        int n = (int)bloques_.size();
+        setMinimumWidth(n > 0 ? (int)(n * ANCHO_MIN + (n - 1) * SEP + 2 * MARGEN) : 0);
+
+        update();
+    }
+
+    void setMemoriaTotal(int kb)   { memoriaTotal_ = kb; update(); }
+    void setResaltarId(int id)     { resaltarId_ = id; update(); }
+
+    QSize sizeHint() const override { return QSize(600, 260); }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        p.fillRect(rect(), QColor("#0f0d2b"));
+
+        if (bloques_.empty()) {
+            p.setPen(QColor("#b9b3f0"));
+            p.drawText(rect(), Qt::AlignCenter, T("Sin datos: inicia una simulación."));
+            return;
+        }
+
+        std::vector<QRectF> rects = calcularRects();
+        std::vector<int> dirs = direcciones();
+
+        QFont fTitulo = font();
+        fTitulo.setPointSize(12);
+        fTitulo.setBold(true);
+
+        QFont fTexto = font();
+        fTexto.setPointSize(10);
+
+        QFont fEtiqueta = font();
+        fEtiqueta.setPointSize(9);
+        fEtiqueta.setBold(true);
+
+        for (size_t i = 0; i < rects.size(); i++) {
+
+            const Bloque& b = bloques_[i];
+            const QRectF& r = rects[i];
+
+            p.setPen(Qt::NoPen);
+            p.setBrush(colorBloque(b));
+            p.drawRoundedRect(r, 8, 8);
+
+            if (!b.libre && b.proceso.id == resaltarId_) {
+                p.setPen(QPen(QColor("#ffffff"), 3));
+                p.setBrush(Qt::NoBrush);
+                p.drawRoundedRect(r.adjusted(2, 2, -2, -2), 8, 8);
+            }
+
+            QRectF area = r.adjusted(10, 8, -10, -8);
+            QColor tinta("#14103a");
+            p.setPen(tinta);
+
+            double y = area.top();
+
+            auto linea = [&](const QFont& f, const QString& texto) {
+                p.setFont(f);
+                QFontMetrics fm(f);
+                if (y + fm.height() > area.bottom() + 1) {
+                    return;
+                }
+                p.drawText(QRectF(area.left(), y, area.width(), fm.height()),
+                           Qt::AlignLeft | Qt::AlignVCenter,
+                           fm.elidedText(texto, Qt::ElideRight, (int)area.width()));
+                y += fm.height() + 4;
+            };
+
+            int ini = dirs[i];
+            int fin = ini + b.tamano - 1;
+            double pct = (memoriaTotal_ > 0) ? 100.0 * b.tamano / memoriaTotal_ : 0.0;
+
+            linea(fEtiqueta, QString("#%1").arg(i));
+
+            if (b.libre) {
+                linea(fTitulo, T("Hueco libre"));
+                linea(fTexto, T("Tamaño: %1 KB").arg(b.tamano));
+                linea(fTexto, T("De la memoria: %1%").arg(pct, 0, 'f', 1));
+                linea(fTexto, T("Dir: %1 – %2 KB").arg(ini).arg(fin));
+            } else {
+                linea(fTitulo, T("Proceso %1").arg(b.proceso.id));
+                linea(fTexto, T("Tamaño: %1 KB").arg(b.proceso.tamano));
+                linea(fTexto, T("Quantum restante: %1").arg(b.proceso.cuanto));
+                linea(fTexto, T("De la memoria: %1%").arg(pct, 0, 'f', 1));
+                linea(fTexto, T("Dir: %1 – %2 KB").arg(ini).arg(fin));
+                linea(fTexto, textoQt(b.proceso));
+            }
+        }
+    }
+
+    bool event(QEvent* e) override {
+
+        if (e->type() == QEvent::ToolTip) {
+
+            QHelpEvent* h = static_cast<QHelpEvent*>(e);
+            std::vector<QRectF> rects = calcularRects();
+            std::vector<int> dirs = direcciones();
+
+            for (size_t i = 0; i < rects.size(); i++) {
+
+                if (rects[i].contains(QPointF(h->pos()))) {
+
+                    const Bloque& b = bloques_[i];
+                    int ini = dirs[i];
+                    int fin = ini + b.tamano - 1;
+                    QString tip;
+
+                    if (b.libre) {
+                        tip = T("Bloque #%1: hueco libre\nTamaño: %2 KB\nDirección: %3 – %4 KB")
+                                  .arg(i).arg(b.tamano).arg(ini).arg(fin);
+                    } else {
+                        tip = T("Bloque #%1: proceso %2\nTamaño: %3 KB\nQuantum restante: %4\nDirección: %5 – %6 KB")
+                                  .arg(i).arg(b.proceso.id).arg(b.proceso.tamano)
+                                  .arg(b.proceso.cuanto).arg(ini).arg(fin);
+                    }
+
+                    QToolTip::showText(h->globalPos(), tip, this);
+                    return true;
+                }
+            }
+
+            QToolTip::hideText();
+            e->ignore();
+            return true;
+        }
+
+        return QWidget::event(e);
+    }
+
+private:
+    static constexpr double ANCHO_MIN = 170.0;
+    static constexpr double SEP = 4.0;
+    static constexpr double MARGEN = 8.0;
+    static constexpr double ALTO_MAX = 340.0;
+
+    std::vector<Bloque> bloques_;
+    int memoriaTotal_ = 0;
+    int resaltarId_ = -1;
+
+    QColor colorBloque(const Bloque& b) const {
+
+        if (b.libre) {
+            return colorHueco();
+        }
+
+        return (b.proceso.id % 2 == 1) ? colorProcesoAzul()
+                                       : colorProcesoMorado();
+    }
+
+    std::vector<int> direcciones() const {
+
+        std::vector<int> d;
+        int dir = 0;
+
+        for (const auto& b : bloques_) {
+            d.push_back(dir);
+            dir += b.tamano;
+        }
+
+        return d;
+    }
+
+    std::vector<QRectF> calcularRects() const {
+
+        std::vector<QRectF> rects;
+        int n = (int)bloques_.size();
+
+        if (n == 0) {
+            return rects;
+        }
+
+        double W = width() - 2 * MARGEN - SEP * (n - 1);
+        if (W < n * ANCHO_MIN) {
+            W = n * ANCHO_MIN;
+        }
+
+        std::vector<bool> fijo(n, false);
+        std::vector<double> ancho(n, 0.0);
+
+        for (int vuelta = 0; vuelta < n; vuelta++) {
+
+            double restoW = W;
+            double restoT = 0;
+
+            for (int i = 0; i < n; i++) {
+                if (fijo[i]) {
+                    restoW -= ANCHO_MIN;
+                } else {
+                    restoT += bloques_[i].tamano;
+                }
+            }
+
+            bool cambio = false;
+
+            for (int i = 0; i < n; i++) {
+
+                if (fijo[i]) {
+                    ancho[i] = ANCHO_MIN;
+                    continue;
+                }
+
+                ancho[i] = (restoT > 0) ? restoW * bloques_[i].tamano / restoT : 0;
+
+                if (ancho[i] < ANCHO_MIN) {
+                    fijo[i] = true;
+                    ancho[i] = ANCHO_MIN;
+                    cambio = true;
+                }
+            }
+
+            if (!cambio) {
+                break;
+            }
+        }
+
+        double alto = std::min((double)height() - 2 * MARGEN, ALTO_MAX);
+        double x = MARGEN;
+
+        for (int i = 0; i < n; i++) {
+            rects.push_back(QRectF(x, MARGEN, ancho[i], alto));
+            x += ancho[i] + SEP;
+        }
+
+        return rects;
+    }
+};
+
 class ColaWidget : public QWidget {
 public:
     explicit ColaWidget(QWidget* padre = nullptr) : QWidget(padre) {
