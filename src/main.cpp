@@ -260,6 +260,8 @@ public:
             mostrarCiclo(sim.cicloActual());
             tabla->scrollToTop();
         });
+        connect(btnAmpliar,  &QPushButton::clicked, this, [this]() { abrirMemoriaAmpliada(); });
+        memoriaGrande->alDobleClic = [this]() { abrirMemoriaAmpliada(); };
 
         connect(tabla, &QTableWidget::cellClicked, this, [this](int fila, int) {
             QTableWidgetItem* it = tabla->item(fila, 0);
@@ -301,6 +303,10 @@ private:
     MemoriaWidget* memoriaGrande = nullptr;
     QLabel* lblOcupacion = nullptr;
     QPushButton* btnAmpliar = nullptr;
+
+    QDialog* dlgMemoria = nullptr;
+    MemoriaDetalleWidget* memDetalle = nullptr;
+    QLabel* lblDlgResumen = nullptr;
 
     ColaWidget* colaWidget = nullptr;
     QLabel* lblEjecucion = nullptr;
@@ -740,6 +746,7 @@ private:
         memoriaGrande->setBloques({});
         memoriaGrande->setResaltarId(-1);
         lblOcupacion->setText("");
+        refrescarMemoriaAmpliada();
 
         colaWidget->setCola({});
         lblEjecucion->setText(T("—"));
@@ -791,6 +798,8 @@ private:
                 .arg(libre).arg(100.0 - pOcupada, 0, 'f', 1));
 
         colaWidget->setCola(sim.colaRR);
+
+        refrescarMemoriaAmpliada();
 
         if (!c.atendio) {
             lblEjecucion->setText(T("No hay procesos para ejecutar"));
@@ -1032,6 +1041,109 @@ private:
             memDespues->setResaltarId(c.atendidoAntes.id);
         }
 
+    }
+
+    void abrirMemoriaAmpliada() {
+
+        if (dlgMemoria) {
+            dlgMemoria->show();
+            dlgMemoria->raise();
+            dlgMemoria->activateWindow();
+            return;
+        }
+
+        QDialog* d = new QDialog(this);
+        d->setAttribute(Qt::WA_DeleteOnClose);
+        d->setWindowFlags(d->windowFlags() | Qt::WindowMaximizeButtonHint
+                                           | Qt::WindowMinimizeButtonHint);
+        d->setWindowTitle(T("Memoria ampliada - Equipo 13"));
+
+        QRect pantalla = QGuiApplication::primaryScreen()->availableGeometry();
+        d->resize(std::min(1300, pantalla.width() - 60), 520);
+
+        QVBoxLayout* v = new QVBoxLayout(d);
+        v->setContentsMargins(14, 12, 14, 12);
+        v->setSpacing(8);
+
+        v->addWidget(crearEtiqueta(T("Memoria principal ampliada"), "tituloPanel"));
+
+        lblDlgResumen = crearEtiqueta("", "nota");
+        lblDlgResumen->setTextFormat(Qt::RichText);
+        v->addWidget(lblDlgResumen);
+
+        memDetalle = new MemoriaDetalleWidget;
+
+        QScrollArea* scroll = new QScrollArea;
+        scroll->setObjectName("scrollMem");
+        scroll->setWidgetResizable(true);
+        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+        scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        scroll->setWidget(memDetalle);
+        v->addWidget(scroll, 1);
+
+        QLabel* ley = crearEtiqueta(
+            T("<span style='color:#4fb3f6'>■</span><span style='color:#b46cf5'>■</span> Proceso (en memoria) &nbsp;&nbsp; "
+              "<span style='color:#6fe36a'>■</span> Hueco libre &nbsp;&nbsp; "
+              "<span style='color:#ffffff'>□</span> Atiende Round Robin &nbsp;&nbsp;|&nbsp;&nbsp; "
+              "Desliza la barra inferior para ver todos los bloques; #N es la posición del bloque."),
+            "leyenda");
+        ley->setTextFormat(Qt::RichText);
+        v->addWidget(ley);
+
+        QPushButton* cerrar = new QPushButton(T("Cerrar"));
+        cerrar->setObjectName("accion");
+        connect(cerrar, &QPushButton::clicked, d, &QDialog::close);
+        v->addWidget(cerrar, 0, Qt::AlignRight);
+
+        connect(d, &QObject::destroyed, this, [this]() {
+            dlgMemoria = nullptr;
+            memDetalle = nullptr;
+            lblDlgResumen = nullptr;
+        });
+
+        dlgMemoria = d;
+        refrescarMemoriaAmpliada();
+
+        d->show();
+    }
+
+    void refrescarMemoriaAmpliada() {
+
+        if (!dlgMemoria) {
+            return;
+        }
+
+        memDetalle->setMemoriaTotal(sim.memoriaTotal);
+
+        if (sim.historial.empty()) {
+            memDetalle->setBloques({});
+            memDetalle->setResaltarId(-1);
+            lblDlgResumen->setText(T("—"));
+            return;
+        }
+
+        const Ciclo& c = sim.historial.back();
+
+        memDetalle->setBloques(sim.memoria);
+        memDetalle->setResaltarId(c.atendio && !c.termino ? c.atendidoAntes.id : -1);
+
+        int ocupada = 0, procesos = 0, huecos = 0;
+        for (const auto& b : sim.memoria) {
+            if (b.libre) {
+                huecos++;
+            } else {
+                procesos++;
+                ocupada += b.tamano;
+            }
+        }
+        int libre = sim.memoriaTotal - ocupada;
+
+        lblDlgResumen->setText(
+            T("Ciclo <b>%1</b> &nbsp;|&nbsp; Memoria: <b>%2 KB</b> &nbsp;|&nbsp; "
+              "Procesos: <b>%3</b> &nbsp;|&nbsp; Huecos: <b>%4</b> &nbsp;|&nbsp; "
+              "Ocupada: <b>%5 KB</b> &nbsp;|&nbsp; Libre: <b>%6 KB</b>")
+                .arg(c.numero).arg(sim.memoriaTotal).arg(procesos).arg(huecos)
+                .arg(ocupada).arg(libre));
     }
 };
 
