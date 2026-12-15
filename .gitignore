@@ -1,0 +1,60 @@
+# --- Qt Creator
+*.user
+*.user.*
+*.autosave
+*.pro.user*
+CMakeLists.txt.user*
+.qtcreator/
+.qtc_clangd/
+.qt/
+
+# --- Carpetas de compilación (CMake / qmake / Qt Creator)
+build/
+build-*/
+Build/
+out/
+cmake-build-*/
+Debug/
+Release/
+
+# --- Archivos generados por CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+compile_commands.json
+Testing/
+_deps/
+
+# --- Archivos generados por qmake
+Makefile
+Makefile.*
+.qmake.stash
+.qmake.cache
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+ui_*.h
+*_plugin_import.cpp
+*_resource.rc
+
+# --- Binarios y objetos
+*.exe
+*.dll
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.d
+*.rsp
+*.idx
+
+# --- IDEs y sistema operativo
+.vs/
+.vscode/
+.idea/
+.cache/
+Thumbs.db
+.DS_Store
