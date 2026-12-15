@@ -48,6 +48,19 @@ struct Ciclo {
     bool termino = false;
     int libera = 0;
     bool unioHuecos = false;
+
+    std::vector<Bloque> memoriaAntes;
+    std::vector<Bloque> memoriaTrasAsignar;
+    std::vector<Bloque> memoriaDespues;
+    std::vector<Proceso> cola;
+    int generados = 0;
+    int terminados = 0;
+
+    // zona ampliada en pantalla: 0 = ninguna, 1 = entra un proceso,
+    // 2 = termina un proceso, 3 = turno Round Robin sin terminar
+    int zona = 0;
+    int zonaDesde = 0;
+    int zonaHasta = 0;
 };
 
 class Simulador {
@@ -98,10 +111,19 @@ public:
 
         Ciclo c;
         c.numero = (int)historial.size() + 1;
+        c.memoriaAntes = memoria;
 
         ingresarProceso(c);
 
+        c.memoriaTrasAsignar = memoria;
+
         turnoRoundRobin(c);
+
+        c.memoriaDespues = memoria;
+        calcularZona(c);
+        c.cola = colaRR;
+        c.generados = procesosAdmitidos;
+        c.terminados = procesosTerminados;
 
         historial.push_back(c);
         return historial.back();
@@ -125,6 +147,33 @@ public:
             if (b.libre) total++;
         }
         return total;
+    }
+
+    static std::vector<Bloque> bloquesEnZona(const std::vector<Bloque>& m,
+                                             int x0, int x1,
+                                             int* primero = nullptr,
+                                             int* ultimo = nullptr)
+    {
+        std::vector<Bloque> r;
+        int dir = 0;
+
+        if (primero) *primero = -1;
+        if (ultimo) *ultimo = -1;
+
+        for (int i = 0; i < (int)m.size(); i++) {
+
+            int ini = dir;
+            int fin = dir + m[i].tamano;
+            dir = fin;
+
+            if (ini >= x0 && fin <= x1) {
+                if (primero && *primero < 0) *primero = i;
+                if (ultimo) *ultimo = i;
+                r.push_back(m[i]);
+            }
+        }
+
+        return r;
     }
 
     std::string textoMemoria() const {
@@ -390,6 +439,81 @@ private:
         procesosAdmitidos++;
 
         siguiente = generarProceso();
+    }
+
+    static void expandirZona(const std::vector<Bloque>& A,
+                             const std::vector<Bloque>& B,
+                             int& x0, int& x1)
+    {
+        const std::vector<Bloque>* fotos[2] = {&A, &B};
+        bool cambio = true;
+
+        while (cambio) {
+
+            cambio = false;
+
+            for (const std::vector<Bloque>* m : fotos) {
+
+                int dir = 0;
+
+                for (const auto& b : *m) {
+
+                    int ini = dir;
+                    int fin = dir + b.tamano;
+                    dir = fin;
+
+                    if (ini < x0 && fin > x0) { x0 = ini; cambio = true; }
+                    if (ini < x1 && fin > x1) { x1 = fin; cambio = true; }
+                }
+            }
+        }
+    }
+
+    void calcularZona(Ciclo& c) const {
+
+        const std::vector<Bloque>* A = nullptr;
+        const std::vector<Bloque>* B = nullptr;
+        int foco = -1;
+
+        if (c.entro) {
+
+            A = &c.memoriaAntes;
+            B = &c.memoriaTrasAsignar;
+            foco = c.hueco;
+            c.zona = 1;
+
+        } else if (c.atendio) {
+
+            A = &c.memoriaTrasAsignar;
+            B = &c.memoriaDespues;
+            c.zona = c.termino ? 2 : 3;
+
+            for (int i = 0; i < (int)A->size(); i++) {
+                if (!(*A)[i].libre && (*A)[i].proceso.id == c.atendidoAntes.id) {
+                    foco = i;
+                    break;
+                }
+            }
+        }
+
+        if (A == nullptr || foco < 0) {
+            c.zona = 0;
+            return;
+        }
+
+        int a = std::max(0, foco - 2);
+        int b = std::min((int)A->size() - 1, foco + 2);
+
+        int x0 = 0;
+        for (int i = 0; i < a; i++) x0 += (*A)[i].tamano;
+
+        int x1 = x0;
+        for (int i = a; i <= b; i++) x1 += (*A)[i].tamano;
+
+        expandirZona(*A, *B, x0, x1);
+
+        c.zonaDesde = x0;
+        c.zonaHasta = x1;
     }
 
     void turnoRoundRobin(Ciclo& c) {
