@@ -39,6 +39,10 @@ public:
     int maxCuanto = 20;
 
     std::vector<Bloque> memoria;
+    std::vector<Proceso> colaRR;
+    std::vector<Ciclo> historial;   // historial[n-1] = ciclo n
+
+    int procesosAdmitidos = 0;
 
     Simulador() : generador(std::random_device{}()) {}
 
@@ -51,8 +55,11 @@ public:
         maxCuanto = maxCu;
 
         memoria.clear();
+        colaRR.clear();
+        historial.clear();
 
         siguienteID = 1;
+        procesosAdmitidos = 0;
 
         Bloque inicial;
         inicial.libre = true;
@@ -63,6 +70,19 @@ public:
         siguiente = generarProceso();
     }
 
+    const Ciclo& paso() {
+
+        Ciclo c;
+        c.numero = (int)historial.size() + 1;
+
+        ingresarProceso(c);
+
+        historial.push_back(c);
+        return historial.back();
+    }
+
+    int cicloActual() const { return (int)historial.size(); }
+
     const char* nombreAjuste() const {
         return (algoritmo == 1) ? "Primer ajuste" : "Mejor ajuste";
     }
@@ -71,6 +91,14 @@ public:
         return "[" + std::to_string(p.id) + ", "
                    + std::to_string(p.tamano) + ", "
                    + std::to_string(p.cuanto) + "]";
+    }
+
+    static int contarHuecosEn(const std::vector<Bloque>& m) {
+        int total = 0;
+        for (const auto& b : m) {
+            if (b.libre) total++;
+        }
+        return total;
     }
 
 private:
@@ -90,5 +118,95 @@ private:
         p.cuanto = distCuanto(generador);
 
         return p;
+    }
+
+    int contarHuecos() const {
+        return contarHuecosEn(memoria);
+    }
+
+    int contarHuecosQueCaben(int tamano) const {
+
+        int total = 0;
+
+        for (const auto& bloque : memoria) {
+            if (bloque.libre && bloque.tamano >= tamano) {
+                total++;
+            }
+        }
+
+        return total;
+    }
+
+    void colocar(int i, const Proceso& p, int& sobran) {
+
+        sobran = memoria[i].tamano - p.tamano;
+
+        memoria[i].libre = false;
+        memoria[i].tamano = p.tamano;
+        memoria[i].proceso = p;
+
+        if (sobran > 0) {
+
+            Bloque hueco;
+            hueco.libre = true;
+            hueco.tamano = sobran;
+            hueco.proceso = {0, sobran, 0};
+
+            memoria.insert(memoria.begin() + i + 1, hueco);
+        }
+    }
+
+    int primerAjuste(const Proceso& p, int& sobran) {
+
+        for (int i = 0; i < (int)memoria.size(); i++) {
+
+            if (memoria[i].libre && memoria[i].tamano >= p.tamano) {
+                colocar(i, p, sobran);
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    int asignar(const Proceso& p, int& sobran) {
+
+        return primerAjuste(p, sobran);
+    }
+
+    void ingresarProceso(Ciclo& c) {
+
+        int sobran = 0;
+
+        c.huecosAntes = contarHuecos();
+        c.huecosCaben = contarHuecosQueCaben(siguiente.tamano);
+        c.nuevo = siguiente;
+
+        if (c.huecosCaben == 0) {
+            c.memoriaLlena = true;
+            return;
+        }
+
+        Proceso p = siguiente;
+        p.id = siguienteID;
+
+        int pos = asignar(p, sobran);
+
+        if (pos < 0) {
+            c.memoriaLlena = true;
+            return;
+        }
+
+        siguienteID++;
+
+        c.entro = true;
+        c.nuevo = p;
+        c.hueco = pos;
+        c.sobran = sobran;
+
+        colaRR.push_back(p);
+        procesosAdmitidos++;
+
+        siguiente = generarProceso();
     }
 };
