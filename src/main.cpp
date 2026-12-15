@@ -236,7 +236,7 @@ public:
         QHBoxLayout* cuerpo = new QHBoxLayout;
         cuerpo->setSpacing(12);
         cuerpo->addWidget(crearPanelConfiguracion());
-        cuerpo->addStretch(1);
+        cuerpo->addLayout(crearZonaDerecha(), 1);
         raiz->addLayout(cuerpo, 1);
 
         for (QRadioButton* rb : rbMemoria) {
@@ -244,6 +244,8 @@ public:
                 spTamMax->setMaximum(memoriaSeleccionada());
             });
         }
+
+        limpiarVista();
     }
 
 private:
@@ -257,6 +259,38 @@ private:
     QSpinBox* spCuantoMax = nullptr;
     QPushButton* btnSimular = nullptr;
     QPushButton* btnParar = nullptr;
+
+    QLabel* lblEstado = nullptr;
+    QLabel* lblCiclo = nullptr;
+    QLabel* fAjuste = nullptr;
+    QLabel* fMemoria = nullptr;
+    QLabel* fQuantum = nullptr;
+    QLabel* fTamMax = nullptr;
+    QLabel* fCuantoMax = nullptr;
+    QLabel* fContadores = nullptr;
+
+    QLabel* tituloMemoria = nullptr;
+    MemoriaWidget* memoriaGrande = nullptr;
+    QLabel* lblOcupacion = nullptr;
+    QPushButton* btnAmpliar = nullptr;
+
+    ColaWidget* colaWidget = nullptr;
+    QLabel* lblEjecucion = nullptr;
+
+    QTableWidget* tabla = nullptr;
+    QSpinBox* spBuscar = nullptr;
+    QPushButton* btnBuscar = nullptr;
+    QPushButton* btnRegistro = nullptr;
+
+    QLabel* tituloDetalles = nullptr;
+    QPushButton* btnSeguir = nullptr;
+    QLabel* lblInfo = nullptr;
+    QLabel* lblCompleta = nullptr;
+    MemoriaWidget* memCompleta = nullptr;
+    QLabel* lblAntes = nullptr;
+    MemoriaWidget* memAntes = nullptr;
+    QLabel* lblDespues = nullptr;
+    MemoriaWidget* memDespues = nullptr;
 
   
     QHBoxLayout* crearEncabezado() {
@@ -376,6 +410,199 @@ private:
         return pn.marco;
     }
 
+    QVBoxLayout* crearZonaDerecha() {
+
+        QVBoxLayout* v = new QVBoxLayout;
+        v->setSpacing(10);
+
+        Panel pr = crearPanel(T("Simulación en tiempo real"));
+
+        lblEstado = crearEtiqueta("", "estado");
+        lblCiclo = crearEtiqueta("", "cicloActual");
+        pr.cabecera->addWidget(lblEstado);
+        pr.cabecera->addWidget(lblCiclo);
+
+        QHBoxLayout* fichas = new QHBoxLayout;
+        fichas->setSpacing(8);
+
+        QLabel** punteros[6] = {&fAjuste, &fMemoria, &fQuantum,
+                                &fTamMax, &fCuantoMax, &fContadores};
+
+        for (int i = 0; i < 6; i++) {
+            QLabel* f = crearEtiqueta("", "ficha");
+            f->setTextFormat(Qt::RichText);
+            *punteros[i] = f;
+            fichas->addWidget(f, 1);
+        }
+
+        pr.cuerpo->addLayout(fichas);
+        v->addWidget(pr.marco);
+
+        Panel pm = crearPanel("Memoria");
+        tituloMemoria = pm.titulo;
+
+        btnAmpliar = new QPushButton(T("Ampliar memoria"));
+        btnAmpliar->setObjectName("accion");
+        btnAmpliar->setToolTip(T("Abre la memoria en una ventana más grande, con los datos de cada proceso.\n"
+                                 "También se abre con doble clic sobre la barra."));
+        pm.cabecera->addWidget(btnAmpliar);
+
+        memoriaGrande = new MemoriaWidget(ModoMemoria::Grande);
+        pm.cuerpo->addWidget(memoriaGrande);
+
+        QHBoxLayout* fLey = new QHBoxLayout;
+        QLabel* leyenda = crearEtiqueta(htmlLeyenda(), "nota");
+        leyenda->setTextFormat(Qt::RichText);
+        lblOcupacion = crearEtiqueta("", "nota");
+        fLey->addWidget(leyenda);
+        fLey->addStretch();
+        fLey->addWidget(lblOcupacion);
+        pm.cuerpo->addLayout(fLey);
+
+        v->addWidget(pm.marco);
+
+        QHBoxLayout* fila3 = new QHBoxLayout;
+        fila3->setSpacing(10);
+
+        Panel pc = crearPanel(T("Cola Round Robin"));
+        colaWidget = new ColaWidget;
+        pc.cuerpo->addWidget(colaWidget);
+        fila3->addWidget(pc.marco, 1);
+
+        Panel pe = crearPanel(T("Proceso en ejecución"));
+        lblEjecucion = crearEtiqueta("", "nota");
+        lblEjecucion->setTextFormat(Qt::RichText);
+        lblEjecucion->setMinimumHeight(40);
+        lblEjecucion->setWordWrap(true);
+        pe.cuerpo->addWidget(lblEjecucion);
+        fila3->addWidget(pe.marco, 1);
+
+        v->addLayout(fila3);
+
+        QHBoxLayout* fila4 = new QHBoxLayout;
+        fila4->setSpacing(10);
+
+        QVBoxLayout* colIzq = new QVBoxLayout;
+        colIzq->setSpacing(10);
+
+        Panel pg = crearPanel(T("Registro de la simulación"));
+
+        tabla = new QTableWidget(0, 2);
+        tabla->setHorizontalHeaderLabels(QStringList() << T("Ciclo") << T("Evento"));
+        tabla->verticalHeader()->setVisible(false);
+        tabla->verticalHeader()->setDefaultSectionSize(26);
+        tabla->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        tabla->setSelectionMode(QAbstractItemView::NoSelection);
+        tabla->setFocusPolicy(Qt::NoFocus);
+        tabla->setShowGrid(false);
+        tabla->setWordWrap(false);
+        tabla->setTextElideMode(Qt::ElideRight);
+        tabla->setMinimumHeight(110);
+        tabla->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Fixed);
+        tabla->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+        tabla->setColumnWidth(0, 62);
+        pg.cuerpo->addWidget(tabla, 1);
+        colIzq->addWidget(pg.marco, 1);
+
+        Panel pb = crearPanel(T("Buscar ciclo"));
+
+        QHBoxLayout* fBus = new QHBoxLayout;
+        spBuscar = new QSpinBox;
+        spBuscar->setRange(1, 1);
+        spBuscar->setMinimumWidth(80);
+        btnBuscar = new QPushButton(T("Buscar"));
+        btnBuscar->setObjectName("accion");
+        btnRegistro = new QPushButton(T("Registro del ajuste"));
+        btnRegistro->setObjectName("accion");
+        fBus->addWidget(spBuscar);
+        fBus->addWidget(btnBuscar);
+        fBus->addStretch();
+        fBus->addWidget(btnRegistro);
+        pb.cuerpo->addLayout(fBus);
+        colIzq->addWidget(pb.marco);
+
+        fila4->addLayout(colIzq, 5);
+
+        Panel pd = crearPanel(T("Detalles del ciclo"));
+        tituloDetalles = pd.titulo;
+
+        btnSeguir = new QPushButton(T("Ir al ciclo actual"));
+        btnSeguir->setObjectName("accion");
+        btnSeguir->hide();
+        pd.cabecera->addWidget(btnSeguir);
+
+        QHBoxLayout* cuerpoDet = new QHBoxLayout;
+        cuerpoDet->setSpacing(10);
+
+        lblInfo = crearEtiqueta("", "tarjetaInfo");
+        lblInfo->setTextFormat(Qt::RichText);
+        lblInfo->setWordWrap(true);
+        lblInfo->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+
+        QScrollArea* scrollInfo = new QScrollArea;
+        scrollInfo->setObjectName("tarjetaScroll");
+        scrollInfo->setWidgetResizable(true);
+        scrollInfo->setFrameShape(QFrame::NoFrame);
+        scrollInfo->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        scrollInfo->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+        scrollInfo->viewport()->setAutoFillBackground(false);
+        scrollInfo->setWidget(lblInfo);
+
+        QFrame* marcoInfo = new QFrame;
+        marcoInfo->setObjectName("tarjetaMarco");
+        marcoInfo->setMinimumWidth(270);
+        QVBoxLayout* vInfo = new QVBoxLayout(marcoInfo);
+        vInfo->setContentsMargins(4, 6, 4, 6);
+        vInfo->addWidget(scrollInfo);
+
+        cuerpoDet->addWidget(marcoInfo, 4);
+
+        QVBoxLayout* der = new QVBoxLayout;
+        der->setSpacing(4);
+
+        lblCompleta = crearEtiqueta("", "subSeccion");
+        lblCompleta->setAlignment(Qt::AlignCenter);
+        memCompleta = new MemoriaWidget(ModoMemoria::Pequena);
+
+        lblAntes = crearEtiqueta("", "subSeccion");
+        lblAntes->setAlignment(Qt::AlignCenter);
+        memAntes = new MemoriaWidget(ModoMemoria::Zoom);
+
+        lblDespues = crearEtiqueta("", "subSeccion");
+        lblDespues->setAlignment(Qt::AlignCenter);
+        memDespues = new MemoriaWidget(ModoMemoria::Zoom);
+
+        der->addWidget(lblCompleta);
+        der->addWidget(memCompleta);
+        der->addSpacing(4);
+        der->addWidget(lblAntes);
+        der->addWidget(memAntes);
+        der->addWidget(lblDespues);
+        der->addWidget(memDespues);
+        der->addStretch();
+        cuerpoDet->addLayout(der, 7);
+
+        pd.cuerpo->addLayout(cuerpoDet, 1);
+
+        QLabel* leyDet = crearEtiqueta(
+            T("<span style='color:#4fb3f6'>■</span><span style='color:#b46cf5'>■</span> Proceso &nbsp; "
+              "<span style='color:#6fe36a'>■</span> Hueco libre &nbsp; "
+              "<span style='color:#ffb04d'>■</span> Proceso nuevo &nbsp; "
+              "<span style='color:#ffe14d'>□</span> Hueco elegido &nbsp; "
+              "<span style='color:#ffe14d'>▬</span> Zona ampliada &nbsp; "
+              "<span style='color:#ffffff'>□</span> Atiende Round Robin"),
+            "leyenda");
+        leyDet->setTextFormat(Qt::RichText);
+        pd.cuerpo->addWidget(leyDet);
+
+        fila4->addWidget(pd.marco, 8);
+
+        v->addLayout(fila4, 1);
+
+        return v;
+    }
+
+   
     int memoriaSeleccionada() const {
         if (rbMemoria[0]->isChecked()) return 1024;
         if (rbMemoria[1]->isChecked()) return 4096;
@@ -386,6 +613,57 @@ private:
         if (rbVelocidad[0]->isChecked()) return 5000;
         if (rbVelocidad[1]->isChecked()) return 3000;
         return 1500;
+    }
+
+  
+    
+    void ponerEstado(const QString& color, const QString& texto) {
+        lblEstado->setText("<span style='color:" + color + ";'>&#9679;</span> " + texto);
+        lblEstado->setTextFormat(Qt::RichText);
+    }
+
+    void limpiarVista() {
+
+        lblEstado->setText("");
+        ponerEstado("#9a95d6", T("Detenida"));
+        lblCiclo->setText(T("Ciclo actual:  —"));
+
+        fAjuste->setText(htmlFicha("Ajuste:", T("—")));
+        fMemoria->setText(htmlFicha("Memoria:", T("—")));
+        fQuantum->setText(htmlFicha("Quantum:", T("—")));
+        fTamMax->setText(htmlFicha(T("Tam. máx. proc.:"), T("—")));
+        fCuantoMax->setText(htmlFicha(T("Quantum máx.:"), T("—")));
+        fContadores->setText(
+            "<span style='color:#b9b3f0;'>Generados:</span> <b>0</b><br>"
+            "<span style='color:#b9b3f0;'>Terminados:</span> <b>0</b>");
+
+        tituloMemoria->setText("Memoria");
+        memoriaGrande->setBloques({});
+        memoriaGrande->setResaltarId(-1);
+        lblOcupacion->setText("");
+
+        colaWidget->setCola({});
+        lblEjecucion->setText(T("—"));
+
+        tabla->setRowCount(0);
+        spBuscar->setRange(1, 1);
+        spBuscar->setValue(1);
+
+        tituloDetalles->setText(T("Detalles del ciclo"));
+        btnSeguir->hide();
+        lblInfo->setText(T("Configura la simulación y presiona <b>Simular</b>."));
+        lblCompleta->setText("");
+        lblAntes->setText("");
+        lblDespues->setText("");
+        memCompleta->setBloques({});
+        memCompleta->setMarca(-1, -1);
+        memCompleta->setNuevoId(-1);
+        memAntes->setBloques({});
+        memDespues->setBloques({});
+        memAntes->setHuecoSeleccionado(-1);
+        memAntes->setResaltarId(-1);
+        memDespues->setNuevoId(-1);
+        memDespues->setResaltarId(-1);
     }
 };
 
