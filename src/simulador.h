@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <random>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,15 @@ struct Bloque {
     Proceso proceso;
 };
 
+struct EventoAjuste {
+    int ciclo;
+    Proceso proceso;
+    int hueco;          // posicion del bloque en memoria (empieza en 0)
+    int sobran;
+    int huecosAntes;
+    int huecosCaben;
+};
+
 struct Ciclo {
     int numero = 0;
 
@@ -29,6 +39,7 @@ struct Ciclo {
     int sobran = 0;
     int huecosAntes = 0;
     int huecosCaben = 0;
+    bool registrado = false;
 
     bool atendio = false;
     Proceso atendidoAntes = {0, 0, 0};
@@ -49,6 +60,7 @@ public:
 
     std::vector<Bloque> memoria;
     std::vector<Proceso> colaRR;
+    std::vector<EventoAjuste> registro;
     std::vector<Ciclo> historial;   // historial[n-1] = ciclo n
 
     int procesosAdmitidos = 0;
@@ -66,6 +78,7 @@ public:
 
         memoria.clear();
         colaRR.clear();
+        registro.clear();
         historial.clear();
 
         siguienteID = 1;
@@ -112,6 +125,88 @@ public:
             if (b.libre) total++;
         }
         return total;
+    }
+
+    std::string textoMemoria() const {
+        std::string s;
+        for (const auto& b : memoria) {
+            if (b.libre) {
+                s += "[0, " + std::to_string(b.tamano) + ", 0] ";
+            } else {
+                s += textoProceso(b.proceso) + " ";
+            }
+        }
+        return s;
+    }
+
+    std::string textoCola() const {
+        if (colaRR.empty()) return "vacía";
+        std::string s;
+        for (const auto& p : colaRR) {
+            s += textoProceso(p) + " ";
+        }
+        return s;
+    }
+
+    std::string textoRegistro() const {
+
+        std::ostringstream o;
+
+        o << "REGISTRO DEL "
+          << ((algoritmo == 1) ? "PRIMER AJUSTE" : "MEJOR AJUSTE") << "\n";
+
+        o << "(solo ciclos con 3 o más huecos y donde el proceso\n"
+          << " que entra cabía en al menos 3 de esos huecos)\n";
+
+        int ultimo = -1;
+        bool hubo = false;
+
+        for (const auto& e : registro) {
+
+            hubo = true;
+
+            if (e.ciclo != ultimo) {
+                o << "\nCiclo " << e.ciclo << "\n";
+                ultimo = e.ciclo;
+            }
+
+            o << "  Proceso " << textoProceso(e.proceso)
+              << " entró en el hueco #" << e.hueco;
+
+            if (e.sobran > 0) {
+                o << ", sobraron " << e.sobran << " KB";
+            } else {
+                o << ", ajuste exacto";
+            }
+
+            o << " | había " << e.huecosAntes << " huecos"
+              << ", cabía en " << e.huecosCaben << "\n";
+        }
+
+        if (!hubo) {
+            o << "Ningún ciclo cumplió la condición\n";
+        }
+
+        return o.str();
+    }
+
+    std::string textoFinal(bool terminada) const {
+
+        std::ostringstream o;
+
+        if (terminada) {
+            o << "SIMULACIÓN DETENIDA (" << nombreAjuste() << ")\n\n";
+        } else {
+            o << "SIMULACIÓN EN CURSO (" << nombreAjuste() << ")\n\n";
+        }
+
+        o << "Memoria: " << textoMemoria() << "\n";
+        o << "Cola: " << textoCola() << "\n\n";
+        o << textoRegistro() << "\n";
+        o << "Generados: " << procesosAdmitidos
+          << " | Terminados: " << procesosTerminados << "\n";
+
+        return o.str();
     }
 
 private:
@@ -280,6 +375,16 @@ private:
         c.nuevo = p;
         c.hueco = pos;
         c.sobran = sobran;
+
+        if (c.huecosAntes >= 3 && c.huecosCaben >= 3) {
+
+            registro.push_back({
+                c.numero, p, pos, sobran,
+                c.huecosAntes, c.huecosCaben
+            });
+
+            c.registrado = true;
+        }
 
         colaRR.push_back(p);
         procesosAdmitidos++;
