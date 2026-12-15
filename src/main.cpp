@@ -260,6 +260,7 @@ public:
             mostrarCiclo(sim.cicloActual());
             tabla->scrollToTop();
         });
+        connect(btnRegistro, &QPushButton::clicked, this, [this]() { mostrarRegistroAjuste(false); });
         connect(btnAmpliar,  &QPushButton::clicked, this, [this]() { abrirMemoriaAmpliada(); });
         memoriaGrande->alDobleClic = [this]() { abrirMemoriaAmpliada(); };
 
@@ -705,6 +706,8 @@ private:
         btnParar->setEnabled(false);
 
         ponerEstado("#b9b3f0", T("Detenida"));
+
+        mostrarRegistroAjuste(true);
     }
 
     void siguienteCiclo() {
@@ -1144,6 +1147,38 @@ private:
               "Ocupada: <b>%5 KB</b> &nbsp;|&nbsp; Libre: <b>%6 KB</b>")
                 .arg(c.numero).arg(sim.memoriaTotal).arg(procesos).arg(huecos)
                 .arg(ocupada).arg(libre));
+    }
+
+    void mostrarRegistroAjuste(bool terminada) {
+
+        if (sim.historial.empty()) {
+            return;
+        }
+
+        QDialog* d = new QDialog(this);
+        d->setAttribute(Qt::WA_DeleteOnClose);
+        d->setWindowTitle(terminada ? T("Simulación detenida") : T("Registro del ajuste"));
+        d->resize(760, 540);
+
+        QVBoxLayout* v = new QVBoxLayout(d);
+
+        QPlainTextEdit* texto = new QPlainTextEdit;
+        texto->setReadOnly(true);
+        texto->setPlainText(QString::fromUtf8(sim.textoFinal(terminada).c_str()));
+
+        QFont mono("Consolas");
+        mono.setStyleHint(QFont::Monospace);
+        mono.setPointSize(10);
+        texto->setFont(mono);
+
+        QPushButton* cerrar = new QPushButton(T("Cerrar"));
+        cerrar->setObjectName("accion");
+        connect(cerrar, &QPushButton::clicked, d, &QDialog::close);
+
+        v->addWidget(texto, 1);
+        v->addWidget(cerrar, 0, Qt::AlignRight);
+
+        d->show();
     }
 };
 
