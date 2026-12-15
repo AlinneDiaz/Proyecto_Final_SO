@@ -169,9 +169,37 @@ private:
         return -1;
     }
 
+    int mejorAjuste(const Proceso& p, int& sobran) {
+
+        int mejor = -1;
+
+        for (int i = 0; i < (int)memoria.size(); i++) {
+
+            if (memoria[i].libre && memoria[i].tamano >= p.tamano) {
+
+                if (mejor == -1 ||
+                    memoria[i].tamano < memoria[mejor].tamano) {
+
+                    mejor = i;
+                }
+            }
+        }
+
+        if (mejor == -1) {
+            return -1;
+        }
+
+        colocar(mejor, p, sobran);
+        return mejor;
+    }
+
     int asignar(const Proceso& p, int& sobran) {
 
-        return primerAjuste(p, sobran);
+        if (algoritmo == 1) {
+            return primerAjuste(p, sobran);
+        }
+
+        return mejorAjuste(p, sobran);
     }
 
     void ingresarProceso(Ciclo& c) {
