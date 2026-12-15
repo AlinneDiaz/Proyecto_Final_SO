@@ -219,6 +219,176 @@ QString htmlLeyenda() {
 
 }
 
+class VentanaPrincipal : public QWidget {
+public:
+    VentanaPrincipal() {
+
+        setObjectName("raiz");
+        setAttribute(Qt::WA_StyledBackground, true);
+        setWindowTitle(T("Simulador de Sistemas Operativos - Equipo 13"));
+
+        QVBoxLayout* raiz = new QVBoxLayout(this);
+        raiz->setContentsMargins(14, 10, 14, 12);
+        raiz->setSpacing(10);
+
+        raiz->addLayout(crearEncabezado());
+
+        QHBoxLayout* cuerpo = new QHBoxLayout;
+        cuerpo->setSpacing(12);
+        cuerpo->addWidget(crearPanelConfiguracion());
+        cuerpo->addStretch(1);
+        raiz->addLayout(cuerpo, 1);
+
+        for (QRadioButton* rb : rbMemoria) {
+            connect(rb, &QRadioButton::clicked, this, [this]() {
+                spTamMax->setMaximum(memoriaSeleccionada());
+            });
+        }
+    }
+
+private:
+    QWidget* contenedorConfig = nullptr;
+    QRadioButton* rbPrimer = nullptr;
+    QRadioButton* rbMejor = nullptr;
+    std::vector<QRadioButton*> rbMemoria;
+    std::vector<QRadioButton*> rbVelocidad;
+    QSpinBox* spQuantum = nullptr;
+    QSpinBox* spTamMax = nullptr;
+    QSpinBox* spCuantoMax = nullptr;
+    QPushButton* btnSimular = nullptr;
+    QPushButton* btnParar = nullptr;
+
+  
+    QHBoxLayout* crearEncabezado() {
+
+        QHBoxLayout* h = new QHBoxLayout;
+        h->setSpacing(14);
+
+        h->addWidget(crearEtiqueta(T("Simulador de Sistemas Operativos"), "titulo"));
+        h->addWidget(crearEtiqueta(
+            T("|   Administración de Memoria (Primer / Mejor Ajuste) + Planificación Round Robin"),
+            "subtitulo"));
+        h->addStretch();
+        h->addWidget(crearEtiqueta(T("Equipo 13"), "equipo"));
+
+        return h;
+    }
+
+    QHBoxLayout* crearFilaSpin(QSpinBox* sp, const QString& unidad) {
+
+        QHBoxLayout* f = new QHBoxLayout;
+        sp->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        sp->setMinimumWidth(110);
+        f->addWidget(sp);
+        f->addWidget(crearEtiqueta(unidad, "unidad"));
+        f->addStretch();
+
+        return f;
+    }
+
+    QWidget* crearPanelConfiguracion() {
+
+        Panel pn = crearPanel(T("Configuración de la Simulación"));
+        pn.marco->setFixedWidth(372);
+
+        contenedorConfig = new QWidget;
+        QVBoxLayout* v = new QVBoxLayout(contenedorConfig);
+        v->setContentsMargins(0, 0, 0, 0);
+        v->setSpacing(8);
+
+        v->addWidget(crearEtiqueta(T("Algoritmo de ajuste"), "seccion"));
+
+        rbPrimer = new QRadioButton(T("Primer ajuste\n(First Fit)"));
+        rbMejor = new QRadioButton(T("Mejor ajuste\n(Best Fit)"));
+        rbPrimer->setChecked(true);
+
+        QButtonGroup* gAjuste = new QButtonGroup(this);
+        gAjuste->addButton(rbPrimer);
+        gAjuste->addButton(rbMejor);
+
+        QHBoxLayout* fAj = new QHBoxLayout;
+        fAj->addWidget(rbPrimer);
+        fAj->addWidget(rbMejor);
+        v->addLayout(fAj);
+
+        v->addWidget(crearEtiqueta(T("Tamaño de memoria"), "seccion"));
+
+        QButtonGroup* gMem = new QButtonGroup(this);
+        QHBoxLayout* fMem = new QHBoxLayout;
+        const char* textosMem[3] = {"1 MB\n(1024 KB)", "4 MB\n(4096 KB)", "8 MB\n(8192 KB)"};
+
+        for (int i = 0; i < 3; i++) {
+            QRadioButton* rb = new QRadioButton(T(textosMem[i]));
+            gMem->addButton(rb);
+            fMem->addWidget(rb);
+            rbMemoria.push_back(rb);
+        }
+        rbMemoria[1]->setChecked(true);
+        v->addLayout(fMem);
+
+        v->addWidget(crearEtiqueta(T("Tamaño máximo de proceso"), "seccion"));
+        spTamMax = new QSpinBox;
+        spTamMax->setRange(1, 4096);
+        spTamMax->setValue(1024);
+        v->addLayout(crearFilaSpin(spTamMax, "KB"));
+
+        v->addWidget(crearEtiqueta(T("Quantum del sistema"), "seccion"));
+        spQuantum = new QSpinBox;
+        spQuantum->setRange(1, 100000);
+        spQuantum->setValue(4);
+        v->addLayout(crearFilaSpin(spQuantum, T("unidades de tiempo")));
+
+        v->addWidget(crearEtiqueta(T("Quantum máximo de proceso"), "seccion"));
+        spCuantoMax = new QSpinBox;
+        spCuantoMax->setRange(1, 100000);
+        spCuantoMax->setValue(20);
+        v->addLayout(crearFilaSpin(spCuantoMax, T("unidades de tiempo")));
+
+        v->addWidget(crearEtiqueta(T("Velocidad de llegada de procesos"), "seccion"));
+
+        QButtonGroup* gVel = new QButtonGroup(this);
+        QHBoxLayout* fVel = new QHBoxLayout;
+        const char* textosVel[3] = {"Lenta\n(5 s)", "Media\n(3 s)", "Rápida\n(1.5 s)"};
+
+        for (int i = 0; i < 3; i++) {
+            QRadioButton* rb = new QRadioButton(T(textosVel[i]));
+            gVel->addButton(rb);
+            fVel->addWidget(rb);
+            rbVelocidad.push_back(rb);
+        }
+        rbVelocidad[1]->setChecked(true);
+        v->addLayout(fVel);
+
+        pn.cuerpo->addWidget(contenedorConfig);
+        pn.cuerpo->addStretch();
+
+        btnSimular = new QPushButton(T("▶  Simular"));
+        btnSimular->setObjectName("simular");
+        btnParar = new QPushButton(T("■  Parar"));
+        btnParar->setObjectName("parar");
+        btnParar->setEnabled(false);
+
+        QHBoxLayout* fBot = new QHBoxLayout;
+        fBot->addWidget(btnSimular);
+        fBot->addWidget(btnParar);
+        pn.cuerpo->addLayout(fBot);
+
+        return pn.marco;
+    }
+
+    int memoriaSeleccionada() const {
+        if (rbMemoria[0]->isChecked()) return 1024;
+        if (rbMemoria[1]->isChecked()) return 4096;
+        return 8192;
+    }
+
+    int intervaloSeleccionado() const {
+        if (rbVelocidad[0]->isChecked()) return 5000;
+        if (rbVelocidad[1]->isChecked()) return 3000;
+        return 1500;
+    }
+};
+
 int main(int argc, char* argv[]) {
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
@@ -235,11 +405,12 @@ int main(int argc, char* argv[]) {
 
     app.setStyleSheet(ESTILO);
 
-    QWidget ventana;
-    ventana.setObjectName("raiz");
-    ventana.setAttribute(Qt::WA_StyledBackground, true);
-    ventana.setWindowTitle(T("Simulador de Sistemas Operativos - Equipo 13"));
-    ventana.resize(900, 600);
+    VentanaPrincipal ventana;
+
+    QRect pantalla = QGuiApplication::primaryScreen()->availableGeometry();
+    ventana.resize(std::min(1500, pantalla.width() - 40),
+                   std::min(900, pantalla.height() - 60));
+
     ventana.show();
 
     return app.exec();
