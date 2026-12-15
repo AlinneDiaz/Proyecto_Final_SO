@@ -5,6 +5,6 @@ TARGET    = SimuladorSO
 TEMPLATE  = app
 
 SOURCES  += src/main.cpp
-HEADERS  += src/simulador.h
+HEADERS  += src/simulador.h src/widgets.h
 
 msvc: QMAKE_CXXFLAGS += /utf-8
