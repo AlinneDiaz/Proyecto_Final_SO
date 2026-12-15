@@ -2,6 +2,7 @@
 
 // Logica de la simulacion (sin interfaz grafica).
 
+#include <algorithm>
 #include <random>
 #include <string>
 #include <vector>
@@ -28,6 +29,14 @@ struct Ciclo {
     int sobran = 0;
     int huecosAntes = 0;
     int huecosCaben = 0;
+
+    bool atendio = false;
+    Proceso atendidoAntes = {0, 0, 0};
+    Proceso atendidoDespues = {0, 0, 0};
+    int ejecutado = 0;
+    bool termino = false;
+    int libera = 0;
+    bool unioHuecos = false;
 };
 
 class Simulador {
@@ -43,6 +52,7 @@ public:
     std::vector<Ciclo> historial;   // historial[n-1] = ciclo n
 
     int procesosAdmitidos = 0;
+    int procesosTerminados = 0;
 
     Simulador() : generador(std::random_device{}()) {}
 
@@ -60,6 +70,7 @@ public:
 
         siguienteID = 1;
         procesosAdmitidos = 0;
+        procesosTerminados = 0;
 
         Bloque inicial;
         inicial.libre = true;
@@ -76,6 +87,8 @@ public:
         c.numero = (int)historial.size() + 1;
 
         ingresarProceso(c);
+
+        turnoRoundRobin(c);
 
         historial.push_back(c);
         return historial.back();
@@ -202,6 +215,42 @@ private:
         return mejorAjuste(p, sobran);
     }
 
+    bool unirHuecos() {
+
+        bool seUnieron = false;
+
+        for (int i = 0; i < (int)memoria.size() - 1; i++) {
+
+            if (memoria[i].libre && memoria[i + 1].libre) {
+
+                memoria[i].tamano += memoria[i + 1].tamano;
+                memoria[i].proceso = {0, memoria[i].tamano, 0};
+
+                memoria.erase(memoria.begin() + i + 1);
+
+                seUnieron = true;
+                i--;
+            }
+        }
+
+        return seUnieron;
+    }
+
+    bool liberarMemoria(int id) {
+
+        for (auto& bloque : memoria) {
+
+            if (!bloque.libre && bloque.proceso.id == id) {
+
+                bloque.libre = true;
+                bloque.proceso = {0, bloque.tamano, 0};
+                break;
+            }
+        }
+
+        return unirHuecos();
+    }
+
     void ingresarProceso(Ciclo& c) {
 
         int sobran = 0;
@@ -236,5 +285,47 @@ private:
         procesosAdmitidos++;
 
         siguiente = generarProceso();
+    }
+
+    void turnoRoundRobin(Ciclo& c) {
+
+        if (colaRR.empty()) {
+            c.atendio = false;
+            return;
+        }
+
+        Proceso actual = colaRR.front();
+        colaRR.erase(colaRR.begin());
+
+        c.atendio = true;
+        c.atendidoAntes = actual;
+
+        int tiempoEjecutado = std::min(quantum, actual.cuanto);
+
+        actual.cuanto -= tiempoEjecutado;
+
+        c.ejecutado = tiempoEjecutado;
+        c.atendidoDespues = actual;
+
+        for (auto& bloque : memoria) {
+
+            if (!bloque.libre && bloque.proceso.id == actual.id) {
+                bloque.proceso.cuanto = actual.cuanto;
+                break;
+            }
+        }
+
+        if (actual.cuanto == 0) {
+
+            procesosTerminados++;
+
+            c.termino = true;
+            c.libera = actual.tamano;
+            c.unioHuecos = liberarMemoria(actual.id);
+
+        } else {
+
+            colaRR.push_back(actual);
+        }
     }
 };
