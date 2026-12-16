@@ -3,12 +3,17 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QDialog>
+#include <QDir>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QFont>
 #include <QFrame>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRadioButton>
@@ -261,6 +266,7 @@ public:
             tabla->scrollToTop();
         });
         connect(btnRegistro, &QPushButton::clicked, this, [this]() { mostrarRegistroAjuste(false); });
+        connect(btnExportar, &QPushButton::clicked, this, [this]() { exportarRegistro(); });
         connect(btnAmpliar,  &QPushButton::clicked, this, [this]() { abrirMemoriaAmpliada(); });
         memoriaGrande->alDobleClic = [this]() { abrirMemoriaAmpliada(); };
 
@@ -316,6 +322,7 @@ private:
     QSpinBox* spBuscar = nullptr;
     QPushButton* btnBuscar = nullptr;
     QPushButton* btnRegistro = nullptr;
+    QPushButton* btnExportar = nullptr;
 
     QLabel* tituloDetalles = nullptr;
     QPushButton* btnSeguir = nullptr;
@@ -521,6 +528,11 @@ private:
         colIzq->setSpacing(10);
 
         Panel pg = crearPanel(T("Registro de la simulación"));
+
+        btnExportar = new QPushButton(T("Exportar"));
+        btnExportar->setObjectName("accion");
+        btnExportar->setToolTip(T("Guardar el registro en un archivo CSV (Excel) o de texto"));
+        pg.cabecera->addWidget(btnExportar);
 
         tabla = new QTableWidget(0, 2);
         tabla->setHorizontalHeaderLabels(QStringList() << T("Ciclo") << T("Evento"));
@@ -1179,6 +1191,95 @@ private:
         v->addWidget(cerrar, 0, Qt::AlignRight);
 
         d->show();
+    }
+
+    // Texto completo de la simulacion: configuracion, eventos de cada ciclo y resumen final.
+    QString textoRegistroCompleto() const {
+
+        QString s;
+
+        s += T("SIMULADOR DE SISTEMAS OPERATIVOS - EQUIPO 13\n");
+        s += T("Registro de la simulación\n\n");
+        s += T("Algoritmo de ajuste: %1\n").arg(T(sim.nombreAjuste()));
+        s += T("Memoria: %1 KB\n").arg(sim.memoriaTotal);
+        s += T("Quantum del sistema: %1\n").arg(sim.quantum);
+        s += T("Tamaño máximo de proceso: %1 KB\n").arg(sim.maxTamanoKB);
+        s += T("Quantum máximo de proceso: %1\n\n").arg(sim.maxCuanto);
+
+        for (const Ciclo& c : sim.historial) {
+
+            s += T("CICLO %1\n").arg(c.numero);
+
+            for (const QString& linea : lineasDelCiclo(c)) {
+                s += "  " + linea + "\n";
+            }
+
+            s += "\n";
+        }
+
+        s += QString::fromUtf8(sim.textoFinal(!corriendo).c_str());
+
+        return s;
+    }
+
+    // Escribe el registro en `ruta`: texto si termina en .txt, CSV en cualquier otro caso.
+    bool guardarRegistro(const QString& ruta, QString* error) const {
+
+        QByteArray datos;
+
+        if (ruta.endsWith(".txt", Qt::CaseInsensitive)) {
+            datos = textoRegistroCompleto().toUtf8();
+        } else {
+            datos = QByteArray::fromStdString(sim.registroCSV());
+        }
+
+        QFile archivo(ruta);
+
+        if (!archivo.open(QIODevice::WriteOnly | QIODevice::Truncate)
+            || archivo.write(datos) != datos.size()) {
+
+            if (error) *error = archivo.errorString();
+            return false;
+        }
+
+        return true;
+    }
+
+    void exportarRegistro() {
+
+        if (sim.historial.empty()) {
+            QMessageBox::information(this, T("Exportar registro"),
+                                     T("Todavía no hay ciclos para exportar.\nInicie una simulación primero."));
+            return;
+        }
+
+        const QString filtroCsv = T("Hoja de cálculo (*.csv)");
+        const QString filtroTxt = T("Texto (*.txt)");
+        QString filtro = filtroCsv;
+
+        QString ruta = QFileDialog::getSaveFileName(
+            this, T("Guardar registro de la simulación"),
+            QDir::home().filePath("registro_simulacion.csv"),
+            filtroCsv + ";;" + filtroTxt, &filtro);
+
+        if (ruta.isEmpty()) {
+            return;
+        }
+
+        if (QFileInfo(ruta).suffix().isEmpty()) {
+            ruta += (filtro == filtroTxt) ? ".txt" : ".csv";
+        }
+
+        QString error;
+
+        if (guardarRegistro(ruta, &error)) {
+            QMessageBox::information(this, T("Registro guardado"),
+                                     T("El registro se guardó en:\n%1").arg(QDir::toNativeSeparators(ruta)));
+        } else {
+            QMessageBox::warning(this, T("No se pudo guardar"),
+                                 T("No se pudo guardar el archivo:\n%1\n\n%2")
+                                     .arg(QDir::toNativeSeparators(ruta), error));
+        }
     }
 };
 
