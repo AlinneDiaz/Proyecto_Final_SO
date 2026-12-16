@@ -3,7 +3,7 @@ Repositorio para agregar avances del proyecto final de Sistemas Operativos, equi
 
 ## Simulador de Sistemas Operativos
 
-Aplicación de escritorio en **C++17 y Qt Widgets** que simula la **administración de memoria con particiones dinámicas** (Primer Ajuste y Mejor Ajuste) junto con la **planificación de procesos Round Robin**, mostrando todo en tiempo real.
+Aplicación de escritorio en **C++17 y Qt Widgets** que simula la **administración de memoria con particiones dinámicas** (Primer, Mejor y Peor Ajuste) junto con la **planificación de procesos Round Robin**, mostrando todo en tiempo real.
 
 ![Captura del simulador](docs/captura.png)
 
@@ -15,6 +15,7 @@ En cada ciclo de la simulación:
 2. El hueco se elige según el algoritmo seleccionado:
    - **Primer ajuste (First Fit):** el primer hueco donde cabe.
    - **Mejor ajuste (Best Fit):** el hueco más pequeño donde cabe.
+   - **Peor ajuste (Worst Fit):** el hueco más grande donde cabe.
 3. Round Robin atiende al proceso al frente de la cola durante un quantum.
 4. Si el proceso termina, libera su memoria y se unen los huecos contiguos.
 
