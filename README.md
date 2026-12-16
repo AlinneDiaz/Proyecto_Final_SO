@@ -26,6 +26,7 @@ En cada ciclo de la simulación:
 - Barra de memoria con colores (procesos y huecos libres), cola Round Robin y proceso en ejecución.
 - Registro de eventos por ciclo; al seleccionar un ciclo (o buscarlo por número) se muestran sus detalles con un zoom de la memoria antes y después del cambio.
 - **Memoria ampliada:** ventana con los datos de cada bloque (dirección, tamaño, porcentaje y quantum restante). Se abre con el botón o con doble clic sobre la barra.
+- **Exportar registro:** el botón *Exportar* del panel "Registro de la simulación" guarda todos los ciclos en un archivo **CSV** (se abre en Excel o Google Sheets) o en un archivo de **texto** con la configuración, los eventos de cada ciclo y el resumen final.
 - **Registro del ajuste:** ciclos con 3 o más huecos en los que el proceso cabía en al menos 3 de ellos. Se muestra al presionar el botón y al detener la simulación.
 
 ### Compilación
