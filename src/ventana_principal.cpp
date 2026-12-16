@@ -283,6 +283,7 @@ private:
     QWidget* contenedorConfig = nullptr;
     QRadioButton* rbPrimer = nullptr;
     QRadioButton* rbMejor = nullptr;
+    QRadioButton* rbPeor = nullptr;
     std::vector<QRadioButton*> rbMemoria;
     std::vector<QRadioButton*> rbVelocidad;
     QSpinBox* spQuantum = nullptr;
@@ -335,7 +336,7 @@ private:
 
         h->addWidget(crearEtiqueta(T("Simulador de Sistemas Operativos"), "titulo"));
         h->addWidget(crearEtiqueta(
-            T("|   Administración de Memoria (Primer / Mejor Ajuste) + Planificación Round Robin"),
+            T("|   Administración de Memoria (Primer / Mejor / Peor Ajuste) + Planificación Round Robin"),
             "subtitulo"));
         h->addStretch();
         h->addWidget(crearEtiqueta(T("Equipo 13"), "equipo"));
@@ -367,17 +368,20 @@ private:
 
         v->addWidget(crearEtiqueta(T("Algoritmo de ajuste"), "seccion"));
 
-        rbPrimer = new QRadioButton(T("Primer ajuste\n(First Fit)"));
-        rbMejor = new QRadioButton(T("Mejor ajuste\n(Best Fit)"));
+        rbPrimer = new QRadioButton(T("Primer\najuste\n(First Fit)"));
+        rbMejor = new QRadioButton(T("Mejor\najuste\n(Best Fit)"));
+        rbPeor = new QRadioButton(T("Peor\najuste\n(Worst Fit)"));
         rbPrimer->setChecked(true);
 
         QButtonGroup* gAjuste = new QButtonGroup(this);
         gAjuste->addButton(rbPrimer);
         gAjuste->addButton(rbMejor);
+        gAjuste->addButton(rbPeor);
 
         QHBoxLayout* fAj = new QHBoxLayout;
         fAj->addWidget(rbPrimer);
         fAj->addWidget(rbMejor);
+        fAj->addWidget(rbPeor);
         v->addLayout(fAj);
 
         v->addWidget(crearEtiqueta(T("Tamaño de memoria"), "seccion"));
@@ -659,7 +663,7 @@ private:
         spCuantoMax->interpretText();
 
         int memTotal = memoriaSeleccionada();
-        int algoritmo = rbPrimer->isChecked() ? 1 : 2;
+        int algoritmo = rbPrimer->isChecked() ? 1 : (rbMejor->isChecked() ? 2 : 3);
 
         sim.iniciar(algoritmo, memTotal,
                     spQuantum->value(), spTamMax->value(), spCuantoMax->value());
