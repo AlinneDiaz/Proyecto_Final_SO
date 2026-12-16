@@ -65,7 +65,7 @@ struct Ciclo {
 
 class Simulador {
 public:
-    int algoritmo = 1;          // 1 = primer ajuste, 2 = mejor ajuste
+    int algoritmo = 1;          // 1 = primer ajuste, 2 = mejor ajuste, 3 = peor ajuste
     int memoriaTotal = 1024;
     int quantum = 4;
     int maxTamanoKB = 1024;
@@ -132,7 +132,9 @@ public:
     int cicloActual() const { return (int)historial.size(); }
 
     const char* nombreAjuste() const {
-        return (algoritmo == 1) ? "Primer ajuste" : "Mejor ajuste";
+        if (algoritmo == 1) return "Primer ajuste";
+        if (algoritmo == 2) return "Mejor ajuste";
+        return "Peor ajuste";
     }
 
     static std::string textoProceso(const Proceso& p) {
@@ -202,7 +204,8 @@ public:
         std::ostringstream o;
 
         o << "REGISTRO DEL "
-          << ((algoritmo == 1) ? "PRIMER AJUSTE" : "MEJOR AJUSTE") << "\n";
+          << ((algoritmo == 1) ? "PRIMER AJUSTE"
+              : (algoritmo == 2) ? "MEJOR AJUSTE" : "PEOR AJUSTE") << "\n";
 
         o << "(solo ciclos con 3 o más huecos y donde el proceso\n"
           << " que entra cabía en al menos 3 de esos huecos)\n";
@@ -350,13 +353,42 @@ private:
         return mejor;
     }
 
+    // Peor ajuste: el hueco mas grande donde cabe (si hay empate, el primero)
+    int peorAjuste(const Proceso& p, int& sobran) {
+
+        int peor = -1;
+
+        for (int i = 0; i < (int)memoria.size(); i++) {
+
+            if (memoria[i].libre && memoria[i].tamano >= p.tamano) {
+
+                if (peor == -1 ||
+                    memoria[i].tamano > memoria[peor].tamano) {
+
+                    peor = i;
+                }
+            }
+        }
+
+        if (peor == -1) {
+            return -1;
+        }
+
+        colocar(peor, p, sobran);
+        return peor;
+    }
+
     int asignar(const Proceso& p, int& sobran) {
 
         if (algoritmo == 1) {
             return primerAjuste(p, sobran);
         }
 
-        return mejorAjuste(p, sobran);
+        if (algoritmo == 2) {
+            return mejorAjuste(p, sobran);
+        }
+
+        return peorAjuste(p, sobran);
     }
 
     bool unirHuecos() {
