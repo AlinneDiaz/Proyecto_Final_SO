@@ -197,6 +197,57 @@ public:
         return s;
     }
 
+    // Un renglon por ciclo, listo para abrir en Excel o Google Sheets.
+    // Los campos que no aplican al ciclo (por ejemplo, el hueco si no entro nadie) van vacios.
+    std::string registroCSV(char separador = ',') const {
+
+        const char* encabezados[] = {
+            "ciclo", "ingreso", "proceso_id", "tamano_kb", "quantum_proceso",
+            "hueco", "sobran_kb", "huecos_antes", "huecos_caben", "en_registro_ajuste",
+            "atendido_id", "ejecutado", "quantum_restante", "termino", "libera_kb",
+            "une_huecos", "generados", "terminados"
+        };
+
+        std::ostringstream o;
+
+        for (size_t i = 0; i < sizeof(encabezados) / sizeof(encabezados[0]); i++) {
+            if (i > 0) o << separador;
+            o << encabezados[i];
+        }
+        o << "\n";
+
+        const char s = separador;
+        auto siNo = [](bool v) { return v ? "si" : "no"; };
+
+        for (const Ciclo& c : historial) {
+
+            o << c.numero << s;
+
+            o << (c.entro ? "entra" : (c.memoriaLlena ? "memoria_llena" : "")) << s;
+            if (c.entro) o << c.nuevo.id;
+            o << s << c.nuevo.tamano << s << c.nuevo.cuanto << s;
+
+            if (c.entro) o << c.hueco << s << c.sobran << s;
+            else         o << s << s;
+
+            o << c.huecosAntes << s << c.huecosCaben << s << siNo(c.registrado) << s;
+
+            if (c.atendio) {
+                o << c.atendidoAntes.id << s << c.ejecutado << s
+                  << c.atendidoDespues.cuanto << s << siNo(c.termino) << s;
+            } else {
+                o << s << s << s << s;
+            }
+
+            if (c.termino) o << c.libera << s << siNo(c.unioHuecos) << s;
+            else           o << s << s;
+
+            o << c.generados << s << c.terminados << "\n";
+        }
+
+        return o.str();
+    }
+
     std::string textoRegistro() const {
 
         std::ostringstream o;
