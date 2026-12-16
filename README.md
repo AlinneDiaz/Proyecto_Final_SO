@@ -27,6 +27,7 @@ En cada ciclo de la simulación:
 - Registro de eventos por ciclo; al seleccionar un ciclo (o buscarlo por número) se muestran sus detalles con un zoom de la memoria antes y después del cambio.
 - **Memoria ampliada:** ventana con los datos de cada bloque (dirección, tamaño, porcentaje y quantum restante). Se abre con el botón o con doble clic sobre la barra.
 - **Registro del ajuste:** ciclos con 3 o más huecos en los que el proceso cabía en al menos 3 de ellos. Se muestra al presionar el botón y al detener la simulación.
+- **Estadísticas:** al detener la simulación (o al abrir el registro del ajuste) se muestra, debajo del registro, el uso y la fragmentación externa de la memoria, los procesos que tuvieron que esperar por falta de espacio y los tiempos promedio de espera en cola y de retorno.
 
 ### Compilación
 
