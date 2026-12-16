@@ -3,6 +3,7 @@
 // Logica de la simulacion (sin interfaz grafica).
 
 #include <algorithm>
+#include <iomanip>
 #include <random>
 #include <sstream>
 #include <string>
@@ -61,6 +62,30 @@ struct Ciclo {
     int zona = 0;
     int zonaDesde = 0;
     int zonaHasta = 0;
+};
+
+// Resumen de lo ocurrido en la simulacion (se calcula a partir del historial).
+struct Estadisticas {
+    int ciclos = 0;
+    int tiempoTotal = 0;                 // unidades de tiempo de CPU simuladas
+
+    // memoria (porcentajes de 0 a 100)
+    double usoPromedio = 0;
+    double usoMaximo = 0;
+    double huecosPromedio = 0;
+    int huecosMaximo = 0;
+    double fragmentacionActual = 0;      // 1 - (hueco mas grande / memoria libre)
+    double fragmentacionPromedio = 0;
+    double fragmentacionMaxima = 0;
+
+    // procesos
+    int enMemoria = 0;
+    int ciclosMemoriaLlena = 0;          // ciclos en los que el proceso en espera no cupo
+    int procesosEsperaronMemoria = 0;    // procesos que no cupieron al llegar
+    int maxCiclosEsperaMemoria = 0;
+    int terminados = 0;
+    double esperaPromedio = 0;           // tiempo en cola, sin contar su ejecucion
+    double retornoPromedio = 0;          // desde que entra a memoria hasta que termina
 };
 
 class Simulador {
@@ -254,6 +279,137 @@ public:
         o << textoRegistro() << "\n";
         o << "Generados: " << procesosAdmitidos
           << " | Terminados: " << procesosTerminados << "\n";
+
+        o << "\n" << textoEstadisticas();
+
+        return o.str();
+    }
+
+    // Calcula las estadisticas recorriendo el historial de ciclos.
+    Estadisticas estadisticas() const {
+
+        Estadisticas e;
+        e.ciclos = (int)historial.size();
+
+        if (historial.empty() || memoriaTotal <= 0) {
+            return e;
+        }
+
+        struct Llegada { int cuando; int cuanto; };
+        std::vector<Llegada> llegadas(procesosAdmitidos + 2, Llegada{0, 0});   // indice = id
+
+        double sumaUso = 0, sumaHuecos = 0, sumaFrag = 0;
+        double sumaEspera = 0, sumaRetorno = 0;
+        int reloj = 0;
+        int esperaActual = 0;
+        bool esperando = false;
+
+        for (const Ciclo& c : historial) {
+
+            // el proceso entra a memoria al inicio del ciclo (antes de ejecutarse)
+            if (c.entro && c.nuevo.id < (int)llegadas.size()) {
+                llegadas[c.nuevo.id] = {reloj, c.nuevo.cuanto};
+            }
+
+            // espera por falta de memoria
+            if (c.memoriaLlena) {
+                e.ciclosMemoriaLlena++;
+                esperando = true;
+                esperaActual++;
+                e.maxCiclosEsperaMemoria = std::max(e.maxCiclosEsperaMemoria, esperaActual);
+            } else if (c.entro) {
+                if (esperando) e.procesosEsperaronMemoria++;
+                esperando = false;
+                esperaActual = 0;
+            }
+
+            reloj += c.ejecutado;
+
+            if (c.termino && c.atendidoAntes.id < (int)llegadas.size()) {
+                const Llegada& l = llegadas[c.atendidoAntes.id];
+                int retorno = reloj - l.cuando;
+                sumaRetorno += retorno;
+                sumaEspera += retorno - l.cuanto;
+                e.terminados++;
+            }
+
+            // estado de la memoria al terminar el ciclo
+            int libre = 0, mayorHueco = 0, huecos = 0;
+            for (const Bloque& b : c.memoriaDespues) {
+                if (b.libre) {
+                    libre += b.tamano;
+                    mayorHueco = std::max(mayorHueco, b.tamano);
+                    huecos++;
+                }
+            }
+
+            double uso = 100.0 * (memoriaTotal - libre) / memoriaTotal;
+            double frag = (libre > 0) ? 100.0 * (1.0 - (double)mayorHueco / libre) : 0.0;
+
+            sumaUso += uso;
+            sumaHuecos += huecos;
+            sumaFrag += frag;
+
+            e.usoMaximo = std::max(e.usoMaximo, uso);
+            e.huecosMaximo = std::max(e.huecosMaximo, huecos);
+            e.fragmentacionMaxima = std::max(e.fragmentacionMaxima, frag);
+            e.fragmentacionActual = frag;
+        }
+
+        // un proceso que sigue esperando al final tambien cuenta como "espero"
+        if (esperando) e.procesosEsperaronMemoria++;
+
+        e.tiempoTotal = reloj;
+        e.usoPromedio = sumaUso / e.ciclos;
+        e.huecosPromedio = sumaHuecos / e.ciclos;
+        e.fragmentacionPromedio = sumaFrag / e.ciclos;
+        e.enMemoria = procesosAdmitidos - procesosTerminados;
+
+        if (e.terminados > 0) {
+            e.esperaPromedio = sumaEspera / e.terminados;
+            e.retornoPromedio = sumaRetorno / e.terminados;
+        }
+
+        return e;
+    }
+
+    std::string textoEstadisticas() const {
+
+        Estadisticas e = estadisticas();
+        std::ostringstream o;
+        o << std::fixed << std::setprecision(1);
+
+        o << "ESTADÍSTICAS\n";
+
+        if (e.ciclos == 0) {
+            o << "Todavía no hay ciclos.\n";
+            return o.str();
+        }
+
+        o << "Ciclos: " << e.ciclos
+          << " | Tiempo de CPU simulado: " << e.tiempoTotal << " unidades\n\n";
+
+        o << "Memoria\n";
+        o << "  Uso promedio: " << e.usoPromedio << "% (máximo " << e.usoMaximo << "%)\n";
+        o << "  Huecos libres: promedio " << e.huecosPromedio
+          << " (máximo " << e.huecosMaximo << ")\n";
+        o << "  Fragmentación externa: actual " << e.fragmentacionActual
+          << "% | promedio " << e.fragmentacionPromedio
+          << "% | máxima " << e.fragmentacionMaxima << "%\n";
+        o << "    (0% = la memoria libre está junta; sube cuando está repartida en huecos)\n\n";
+
+        o << "Procesos\n";
+        o << "  En memoria ahora: " << e.enMemoria << "\n";
+        o << "  Tuvieron que esperar por memoria: " << e.procesosEsperaronMemoria
+          << " (ciclos con memoria llena: " << e.ciclosMemoriaLlena
+          << ", espera máxima: " << e.maxCiclosEsperaMemoria << " ciclos)\n";
+
+        if (e.terminados > 0) {
+            o << "  Tiempo promedio de espera en cola: " << e.esperaPromedio << " unidades\n";
+            o << "  Tiempo promedio de retorno: " << e.retornoPromedio << " unidades\n";
+        } else {
+            o << "  Tiempos promedio: aún no termina ningún proceso\n";
+        }
 
         return o.str();
     }
