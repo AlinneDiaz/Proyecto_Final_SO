@@ -56,3 +56,10 @@ También se puede abrir `CMakeLists.txt` (o `SimuladorSO.pro`, con qmake) direct
     ├── logica_simulador.h        # lógica de la simulación (sin interfaz gráfica)
     └── widgets_visualizacion.h   # widgets de dibujo: memoria, memoria ampliada y cola
 ```
+
+### Integrantes (Equipo 13)
+
+- José Manuel Castillo Villalobos
+- Gael Cristopher Gómez Ramírez
+- Juan Carlos Díaz López
+- Alinne Alejandra Díaz López
