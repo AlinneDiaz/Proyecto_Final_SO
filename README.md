@@ -43,6 +43,18 @@ Si CMake no encuentra Qt, indique su ubicación, por ejemplo en Windows:
 
 También se puede abrir `CMakeLists.txt` (o `SimuladorSO.pro`, con qmake) directamente en **Qt Creator**.
 
+### Pruebas
+
+La lógica de la simulación (`src/logica_simulador.h`) tiene pruebas automáticas que no necesitan Qt. Corren miles de ciclos con distintas configuraciones y revisan, entre otras cosas, que la memoria siempre sume su tamaño total, que los huecos contiguos se unan, que Primer y Mejor Ajuste elijan el hueco correcto y que Round Robin respete el quantum.
+
+```bash
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Para no compilarlas: `-DCONSTRUIR_PRUEBAS=OFF`.
+
 ### Estructura del proyecto
 
 ```
@@ -51,6 +63,8 @@ También se puede abrir `CMakeLists.txt` (o `SimuladorSO.pro`, con qmake) direct
 ├── SimuladorSO.pro
 ├── docs/
 │   └── captura.png
+├── pruebas/
+│   └── prueba_logica.cpp   # pruebas automáticas de la lógica (ctest)
 └── src/
     ├── ventana_principal.cpp     # ventana principal, estilos (QSS) y punto de entrada (main)
     ├── logica_simulador.h        # lógica de la simulación (sin interfaz gráfica)
