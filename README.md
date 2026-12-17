@@ -1,5 +1,6 @@
 # Proyecto_Final_SO
 Repositorio para agregar avances del proyecto final de Sistemas Operativos, equipo 13.
+VIDEO: https://youtu.be/JuQeSQ4s92Q?si=u8zc717xvVFQuokO
 
 ## Simulador de Sistemas Operativos
 
